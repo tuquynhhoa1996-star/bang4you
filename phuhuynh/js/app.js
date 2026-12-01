@@ -8,7 +8,7 @@
     document.querySelector('meta[name=theme-color]').content=t.mau}
   const tel=h=>'tel:'+h.replace(/\D/g,'');
   const mask=s=>{const d=String(s||'').replace(/\D/g,'');return d.length>=7?d.slice(0,2)+'xx xxx x'+d.slice(-2):''};
-  const save=()=>sessionStorage.setItem('yg_ph',JSON.stringify({p:st.phien,l:st.conList,m:st.mask}));
+  const save=()=>sessionStorage.setItem('yg_ph',JSON.stringify({p:st.phien,l:st.conList,m:st.mask,t:st.tra}));
 
   function dangNhap(loi){
     theme('IS');
@@ -21,7 +21,7 @@
     $('#go').onclick=async()=>{const g=$('#go');g.disabled=true;g.innerHTML='<span class="spin"></span>Đang đăng nhập, chờ vài giây...';$('#err').textContent='';
       try{const r=await Data.dung().login($('#sdt').value,$('#nam').value);
         if(!r.ok)return dangNhap(r.loi);
-        st.phien=r.phien;st.conList=r.conList;st.mask=mask($('#sdt').value);save();
+        st.phien=r.phien;st.conList=r.conList;st.mask=mask($('#sdt').value);st.tra=String($('#sdt').value).replace(/\D/g,'')+'|'+String($('#nam').value).replace(/\D/g,'');save();
         r.conList.length===1?moCon(r.conList[0].id):chonCon();
       }catch(e){dangNhap('Không kết nối được, thử lại sau.')}};
   }
@@ -106,20 +106,23 @@
     }else if(st.tab==='bl'){
       body=hanCard(c)+`<div class="card"><h2>Bảo lưu</h2>${c.baoLuu.map(x=>`<div class="row"><span>${fd(x.tu)}${x.den?' - '+fd(x.den):' - chưa hẹn ngày học lại'}</span><b>${esc(x.tt)}</b></div><div class="empty">${esc(x.lyDo)}</div>`).join('')||'<div class="empty">Chưa có bảo lưu</div>'}</div>
       <div class="card"><h2>Quy định cộng hạn</h2>${quyDinh(c)}</div>`;
+    }else if(st.tab==='nl'){
+      // web điểm trình nhúng thẳng, tự đăng nhập bằng SĐT + năm sinh phụ huynh vừa gõ (#tra=, không gửi lên máy chủ)
+      const u=b.diemTrinh+(st.tra?'#tra='+encodeURIComponent(st.tra).replace(/%7C/gi,'|'):'');
+      body=`<div class="nlwrap"><iframe class="nl" src="${esc(u)}" title="Điểm năng lực"></iframe><a class="nlfull" target="_blank" rel="noopener" href="${esc(u)}">Mở toàn màn hình ↗</a></div>`;
     }else{
-      body=`<div class="card"><h2>Điểm trình</h2><p class="empty">Xem điểm các nhóm kĩ năng và lịch sử chấm của con.</p><a class="btn" target="_blank" rel="noopener" href="${esc(b.diemTrinh)}">Mở web điểm trình</a></div>
-      <div class="card"><h2>Phiếu đánh giá</h2>${c.phieu?`<div class="row"><span>Cấp</span><b>${esc(c.phieu.cap)}</b></div><div class="row"><span>Ngày đánh giá</span><b>${fd(c.phieu.ngay)}</b></div><a class="btn alt" target="_blank" rel="noopener" href="${esc(c.phieu.url)}">Xem phiếu đánh giá</a>`:'<div class="empty">Chưa có phiếu đánh giá. Phiếu sẽ hiện khi HLV đánh giá xong.</div>'}</div>
+      body=`<div class="card"><h2>Phiếu đánh giá</h2>${c.phieu?`<div class="row"><span>Cấp</span><b>${esc(c.phieu.cap)}</b></div><div class="row"><span>Ngày đánh giá</span><b>${fd(c.phieu.ngay)}</b></div><a class="btn alt" target="_blank" rel="noopener" href="${esc(c.phieu.url)}">Xem phiếu đánh giá</a>`:'<div class="empty">Chưa có phiếu đánh giá. Phiếu sẽ hiện khi HLV đánh giá xong.</div>'}</div>
       <div class="card"><h2>Liên hệ ${b.ten}</h2>${b.hotline.map((h,i)=>`<a class="btn ${i?'alt':'call'}" href="${tel(h)}">Gọi ${h}</a>`).join('')}</div>`;
     }
     A.innerHTML=(st.tab==='tong'?'':`<div class="top"><button id="ve" class="back">‹</button><h1>${esc(c.ten)}<small>${b.ten} · ${esc(c.coSo)}</small></h1></div>`)+
       `<div style="position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:6" class="act">${more}<button id="out" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:6px 10px">Thoát</button></div>`+body+
-      `<div class="tabs">${[['tong','🏠','Tổng quan'],['dd','✅','Điểm danh'],['bl','📅','Hạn khoá'],['lh','📞','Liên hệ']].map(([k,i,t])=>`<button data-t="${k}" class="${st.tab===k?'on':''}"><em>${i}</em>${t}</button>`).join('')}</div>`;
+      `<div class="tabs">${[['tong','🏠','Tổng quan'],['dd','✅','Điểm danh'],['nl','⭐','Điểm năng lực'],['bl','📅','Hạn khoá'],['lh','📞','Liên hệ']].map(([k,i,t])=>`<button data-t="${k}" class="${st.tab===k?'on':''}"><em>${i}</em>${t}</button>`).join('')}</div>`;
     document.querySelectorAll('.act button').forEach(x=>x.style.cssText+='background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:6px 10px');
     document.querySelectorAll('.tabs button').forEach(x=>x.onclick=()=>doiTab(x.dataset.t));const ve_=$('#ve');if(ve_)ve_.onclick=()=>doiTab('tong');
     $('#out').onclick=thoat;const sw=$('#swap');if(sw)sw.onclick=chonCon;
   }
   // Khôi phục phiên trong tab hiện tại (sessionStorage, tắt tab là mất)
   try{const s=JSON.parse(sessionStorage.getItem('yg_ph')||'null');
-    if(s&&s.p&&s.l&&s.l.length){st.phien=s.p;st.conList=s.l;st.mask=s.m;s.l.length===1?moCon(s.l[0].id):chonCon();}else dangNhap();}catch(e){dangNhap()}
+    if(s&&s.p&&s.l&&s.l.length){st.phien=s.p;st.conList=s.l;st.mask=s.m;st.tra=s.t||'';s.l.length===1?moCon(s.l[0].id):chonCon();}else dangNhap();}catch(e){dangNhap()}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

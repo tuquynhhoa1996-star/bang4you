@@ -47,3 +47,8 @@ input:focus{outline:2px solid var(--m2);border-color:var(--m2)}
 .legend{margin-top:12px;font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}.legend .dot{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
 .d-nghi_mua{background:#37474f}.d-nghi_le{background:#ec407a}.k-vang{color:#c62828}.k-nghi_le{color:#ad1457}
 .qd{margin:0;padding-left:18px;font-size:14px}.qd li{margin:6px 0}
+
+/* tab Điểm năng lực (01/12/2026) */
+.nlwrap{margin:0 -4px}.nl{display:block;width:100%;height:calc(100dvh - 170px);min-height:420px;border:0;border-radius:12px;background:#fff}
+.nlfull{display:block;text-align:center;font-size:13px;padding:8px;color:var(--m)}
+.tabs button{font-size:11px;line-height:1.2}
