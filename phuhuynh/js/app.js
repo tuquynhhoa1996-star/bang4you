@@ -57,9 +57,9 @@
   function ccCard(c,gon){
     const k=c.chuyenCan||{};if(k.pct==null)return gon?'':`<div class="card"><h2>Chuyên cần</h2><div class="empty">Chưa đủ dữ liệu lịch học để đánh giá chuyên cần.</div></div>`;
     const [nx,cls]=danhGia(k.pct);
-    return `<div class="card"><h2>Chuyên cần</h2><div class="cc"><div class="pct ${cls}">${k.pct}%</div><div><b>${nx}</b><small>Con đi học ${k.daHoc}/${k.theoLich-k.nghiTT} buổi theo lịch</small></div></div>
+    return `<div class="card"><h2>Chuyên cần</h2><div class="cc"><div class="pct ${cls}">${k.pct}%</div><div><b>${nx}</b><small>Con đi học ${k.daHoc}/${k.phaiHoc!=null?k.phaiHoc:k.theoLich-k.nghiTT} buổi phải học</small></div></div>
       <div class="mini"><div><b>${k.daHoc}</b><span>Có học</span></div><div><b>${k.nghiMua||0}</b><span>Nghỉ mưa, TT báo nghỉ</span></div><div><b>${k.nghiLe||0}</b><span>Nghỉ lễ</span></div><div><b>${k.conNghi}</b><span>Con nghỉ</span></div></div>
-      ${k.capNhat?`<div class="empty" style="margin-top:8px">Tính từ ngày bắt đầu khoá đến ${fd(k.capNhat)} (ngày điểm danh mới nhất của lớp).</div>`:''}</div>`;
+      ${k.capNhat?`<div class="empty" style="margin-top:8px">Tính từ ngày bắt đầu khoá đến ${fd(k.capNhat)} (ngày điểm danh mới nhất của lớp). Buổi nghỉ mưa, nghỉ lễ, trung tâm báo nghỉ là do trung tâm nên <b>không tính con nghỉ</b> và không tính vào số buổi phải học.${k.theoTuan?` Khoá học ${k.buoiTuan} buổi/tuần nên số buổi phải học tính theo số tuần.`:''}</div>`:''}</div>`;
   }
   function hanCard(c){
     if(c.loaiKhoa==='buoi')return `<div class="card hl"><h2>Hạn khoá</h2><p>Khoá kèm riêng tính theo số buổi, không tính theo thời hạn. Con còn <b>${c.conLai}</b> buổi.</p></div>`;
