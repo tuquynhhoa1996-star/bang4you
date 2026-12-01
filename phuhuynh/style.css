@@ -34,3 +34,16 @@ input:focus{outline:2px solid var(--m2);border-color:var(--m2)}
 .tabs button{flex:1;border:0;background:none;padding:10px 2px 12px;font-size:12px;color:var(--mu)}.tabs button.on{color:var(--m);font-weight:800}
 .tabs button em{display:block;font-style:normal;font-size:20px}
 .note{font-size:12px;color:var(--mu);text-align:center;margin:14px 20px}
+.spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}
+.spin.big{width:40px;height:40px;border-width:4px;border-color:#cfd6d1;border-top-color:var(--m);margin:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:70vh;color:var(--mu)}
+.btn:disabled{opacity:.85}
+.top .back{font-size:24px;line-height:1;padding:2px 12px 6px}
+.card.hl{border:2px solid var(--m2)}.card p{margin:0 0 8px}
+.cc{display:flex;align-items:center;gap:14px}.cc small{display:block;color:var(--mu);font-size:13px}
+.pct{font-size:30px;font-weight:800;min-width:84px;text-align:center;border-radius:12px;padding:6px 4px;color:#fff;background:#2e7d32}.pct.warn{background:#ef6c00}.pct.bad{background:#c62828}
+.mini{display:flex;gap:6px;margin-top:12px}.mini div{flex:1;background:#f4f6f5;border-radius:10px;padding:8px 4px;text-align:center}.mini b{display:block;font-size:20px}.mini span{font-size:11px;color:var(--mu)}
+.legend{margin-top:12px;font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}.legend .dot{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.d-nghi_mua{background:#37474f}.d-nghi_le{background:#ec407a}.k-vang{color:#c62828}.k-nghi_le{color:#ad1457}
+.qd{margin:0;padding-left:18px;font-size:14px}.qd li{margin:6px 0}
