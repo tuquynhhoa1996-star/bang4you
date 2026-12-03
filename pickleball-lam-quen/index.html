@@ -37,8 +37,9 @@ button:disabled{opacity:.6}
 • <b>Kết bạn, rèn tính cách</b>: chơi đôi cần tôn trọng bạn chơi, trung thực khi tính điểm, bình tĩnh khi thua điểm.</div>
 <div class="lich"><b>Thông tin buổi tập</b><br>
 • Địa điểm: Sân Pickleball Thùy Anh, 205 Lê Duẩn (sân có mái che).<br>
-• Thời gian: cuối tuần 12-13/12/2026, giờ cụ thể thầy cô sẽ nhắn qua Zalo.<br>
-• Có thầy hướng dẫn, có sẵn vợt và bóng. Con mặc đồ thể thao, đi giày thể thao, mang nước.</div>
+• Thời gian: <b>Thứ Bảy 05/12/2026, 14:00-16:00</b>.<br>
+• Có thầy hướng dẫn, có sẵn vợt và bóng. Con mặc đồ thể thao, đi giày thể thao, mang nước.<br>
+• Buổi tập có chụp ảnh, quay video để giới thiệu YG Pickleball.</div>
 </div>
 <form class="c" id="f" autocomplete="on">
 <label class="t">Họ tên bố/mẹ <span class="req">*</span></label><input type="text" id="ten" maxlength="60" autocomplete="name">
@@ -47,7 +48,7 @@ button:disabled{opacity:.6}
 <label class="t">Năm sinh của con <span class="req">*</span></label><div class="op n" data-n="ns"><label><input type="radio" name="ns" value="2012">2012</label><label><input type="radio" name="ns" value="2013">2013</label><label><input type="radio" name="ns" value="2014">2014</label><label><input type="radio" name="ns" value="Năm khác">Năm khác</label></div>
 <label class="t">Con đang học tại <span class="req">*</span></label><div class="op w1" data-n="hoc"><label><input type="radio" name="hoc" value="ITALY SPORT (bóng rổ)">ITALY SPORT (bóng rổ)</label><label><input type="radio" name="hoc" value="4YOU SPORT (bóng đá)">4YOU SPORT (bóng đá)</label><label><input type="radio" name="hoc" value="Cả hai">Cả hai</label></div>
 <label class="t">Cơ sở con đang học</label><input type="text" id="cs" maxlength="80" placeholder="Ví dụ: THCS Quán Bàu">
-<label class="t">Buổi con tham dự <span class="req">*</span></label><div class="op w1" data-n="buoi"><label><input type="radio" name="buoi" value="Chiều Thứ Bảy 12/12">Chiều Thứ Bảy 12/12</label><label><input type="radio" name="buoi" value="Chủ nhật 13/12">Chủ nhật 13/12</label><label><input type="radio" name="buoi" value="Buổi nào cũng được">Buổi nào cũng được</label></div>
+<label class="t">Buổi con tham dự <span class="req">*</span></label><div class="op w1" data-n="buoi"><label class="on"><input type="radio" name="buoi" value="Thứ Bảy 05/12, 14:00-16:00" checked>Thứ Bảy 05/12, 14:00-16:00</label></div>
 <label class="t">Con đã chơi pickleball chưa?</label><div class="op w1" data-n="choi"><label><input type="radio" name="choi" value="Chưa chơi bao giờ">Chưa chơi bao giờ</label><label><input type="radio" name="choi" value="Đã chơi vài lần">Đã chơi vài lần</label><label><input type="radio" name="choi" value="Chơi thường xuyên">Chơi thường xuyên</label></div>
 <label class="t">Bố mẹ muốn nhắn thêm thầy cô</label><textarea id="gy" maxlength="400"></textarea>
 <button id="bt" type="submit">Đăng ký cho con</button>
@@ -91,7 +92,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();
   if(!d.buoi) return msg('Bố mẹ chọn buổi con tham dự nhé.');
   const b=$('#bt');b.disabled=true;b.textContent='Đang gửi...';
   try{const r=await (await fetch(API,{method:'POST',body:JSON.stringify({ks:d}),redirect:'follow',credentials:'omit'})).json();
-    if(r.ok){$('#f').innerHTML='<h2 style="color:#14315e">Cảm ơn bố mẹ! ❤️</h2><p style="font-size:16px;line-height:1.6">Đã nhận đăng ký cho con '+d.con.replace(/[<>&]/g,'')+'. Thầy cô YG Pickleball sẽ nhắn Zalo giờ tập cụ thể trước buổi tập.</p>';return;}
+    if(r.ok){$('#f').innerHTML='<h2 style="color:#14315e">Cảm ơn bố mẹ! ❤️</h2><p style="font-size:16px;line-height:1.6">Đã nhận đăng ký cho con '+d.con.replace(/[<>&]/g,'')+'. Hẹn gặp con lúc 14:00 Thứ Bảy 05/12 tại sân Pickleball Thùy Anh, 205 Lê Duẩn.</p>';return;}
     msg(r.err||'Chưa gửi được, bố mẹ thử lại nhé.');
   }catch(x){msg('Chưa gửi được (mạng yếu?), bố mẹ thử lại nhé.');}
   b.disabled=false;b.textContent='Đăng ký cho con';});
