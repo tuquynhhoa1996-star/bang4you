@@ -1,5 +1,5 @@
 // Service worker: chỉ cache vỏ app (giao diện). Dữ liệu bé KHÔNG bao giờ được cache.
-const V='yg-ph-v5';
+const V='yg-ph-v6';
 const SHELL=['./','index.html','style.css','js/app.js','js/data.js','js/adapters/sheet-readonly.js','js/config.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});

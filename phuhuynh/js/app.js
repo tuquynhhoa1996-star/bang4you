@@ -26,6 +26,7 @@
       }catch(e){dangNhap('Không kết nối được, thử lại sau.')}};
   }
   function chonCon(){
+    history.replaceState({t:'chon'},'');
     theme(st.conList[0].brand);
     A.innerHTML=`<div class="top"><h1>Chọn con<small>SĐT ${esc(st.mask||'')} có ${st.conList.length} bé khớp năm sinh</small></h1><button id="out">Thoát</button></div>`+
     st.conList.map(c=>`<button class="kid" data-id="${esc(c.id)}"><i style="background:${B(c.brand).mau}">${esc(c.ten.split(' ').pop()[0])}</i><div><b>${esc(c.ten)}</b><span>${B(c.brand).ten} · ${B(c.brand).mon} · ${esc(c.coSo)}</span></div></button>`).join('');
@@ -34,12 +35,13 @@
   function dangTai(t){A.innerHTML=`<div class="loading"><span class="spin big"></span><p>${esc(t)}</p></div>`}
   async function moCon(id){
     dangTai('Đang tải thông tin của con...');
-    try{st.con=await Data.dung().layCon(st.phien,id);st.tab='tong';history.replaceState({t:'tong'},'');ve()}catch(e){thoat(e&&e.message)}
+    try{st.con=await Data.dung().layCon(st.phien,id);st.tab='tong';if(st.conList&&st.conList.length>1)history.pushState({t:'tong'},'');else history.replaceState({t:'tong'},'');ve()}catch(e){thoat(e&&e.message)}
   }
   function doiTab(t){if(t===st.tab)return;if(t==='tong'){history.back();return}
     if(st.tab==='tong')history.pushState({t},'');else history.replaceState({t},'');st.tab=t;ve();scrollTo(0,0)}
   // Nút quay lại của điện thoại / Messenger: đang ở mục con thì về Tổng quan, không thoát app
-  addEventListener('popstate',()=>{if(st.con&&st.tab!=='tong'){st.tab='tong';ve();scrollTo(0,0)}});
+  addEventListener('popstate',e=>{if(st.con&&st.tab!=='tong'){st.tab='tong';ve();scrollTo(0,0)}
+    else if(st.phien&&st.conList&&st.conList.length>1&&e.state&&e.state.t==='chon'){st.con=null;st.tab='tong';chonCon()}});
   function thoat(loi){Data.dung().dangXuat(st.phien);sessionStorage.removeItem('yg_ph');st.phien=null;st.con=null;dangNhap(typeof loi==='string'?loi:'')}
 
 
@@ -119,7 +121,7 @@
       `<div class="tabs">${[['tong','🏠','Tổng quan'],['dd','✅','Điểm danh'],['nl','⭐','Điểm năng lực'],['bl','📅','Hạn khoá'],['lh','📞','Liên hệ']].map(([k,i,t])=>`<button data-t="${k}" class="${st.tab===k?'on':''}"><em>${i}</em>${t}</button>`).join('')}</div>`;
     document.querySelectorAll('.act button').forEach(x=>x.style.cssText+='background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:6px 10px');
     document.querySelectorAll('.tabs button').forEach(x=>x.onclick=()=>doiTab(x.dataset.t));const ve_=$('#ve');if(ve_)ve_.onclick=()=>doiTab('tong');
-    $('#out').onclick=thoat;const sw=$('#swap');if(sw)sw.onclick=chonCon;
+    $('#out').onclick=thoat;const sw=$('#swap');if(sw)sw.onclick=()=>{st.con=null;st.tab='tong';chonCon()};
   }
   // Khôi phục phiên trong tab hiện tại (sessionStorage, tắt tab là mất)
   try{const s=JSON.parse(sessionStorage.getItem('yg_ph')||'null');
