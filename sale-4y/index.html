@@ -2145,8 +2145,43 @@ var Core = (function () {
       tkCong(tongAll, tg); out.push({ ten: ten, ngay: nd, tong: tg });
     });
     out.sort(function (x, y) { return C.tkViec(y.tong) - C.tkViec(x.tong) || (y.tong.tienChot + y.tong.tienTaiKi) - (x.tong.tienChot + x.tong.tienTaiKi); }); // xep theo tong khoi luong viec
-    var res = { brand: brand, tu: C.fmtDate(C.addDays({ y: 1970, m: 1, d: 1 }, a)), den: C.fmtDate(C.addDays({ y: 1970, m: 1, d: 1 }, b)), soNgay: b - a + 1, sale: out, tong: tongAll };
+    var res = { brand: brand, tu: C.fmtDate(C.addDays({ y: 1970, m: 1, d: 1 }, a)), den: C.fmtDate(C.addDays({ y: 1970, m: 1, d: 1 }, b)), soNgay: b - a + 1, sale: out, tong: tongAll }
+    if (them.hv) { var tt = C.tyLeTaiTuc(brand, reten, them.hv, user, a, b, tn); res.taiTuc = { den: tt.den, ok: tt.ok, cho: tt.cho, sale: Object.keys(tt.sale).map(function (x) { return tt.sale[x]; }).sort(function (x, y) { return y.den - x.den; }) }; }
     return them.goc ? res : C.tkTruHoan(res); // them.goc: may chu giu tien goc de ghep ban chup, tru hoan sau khi ghep
+  };
+  // 07/12/2026 chi Hoa: % TAI TUC = be da tai ki / be den han, theo SALE PHU TRACH CO SO (C.saleTT; 4YOU kem rieng ve SALE GOI = sale chot).
+  // ITALY va 4YOU 1 kieu, giong ham retention() bang dieu hanh: han = NGAY KET THUC SAU KHI GIA HAN (trong thi NGAY KET THUC);
+  // dong CUOI cua moi be (chua "Da thanh cong") lay han 2.26 neu lech <= 120 ngay; cung be + cung han tinh 1 lan, co 1 dong "Da thanh cong" la tai ki.
+  // Chi tinh be co han trong [a, b] (b <= hom nay). cho = chua chot (khong phai 'Khong thanh cong') va con trong 1 thang duoc tai ki (C.TAI_KI_THANG).
+  C.TT_KHAC_KHOA = 120;
+  C.tyLeTaiTuc = function (brand, reten, hv, user, a, b, tn) {
+    var out = { den: 0, ok: 0, cho: 0, sale: {} };
+    if (!reten || reten.length < 2) return out;
+    var rc = C.BRANDS[brand].reten, hr = C.header(reten[0]), nc = col(hr, rc.name), pc = col(hr, rc.phone), cc = col(hr, rc.close);
+    var m2 = hv && hv.length ? C.han226Map(hv) : null, last = {}, nhom = {}, thuTu = [], OK = N(DONE_CLOSE);
+    function khoa(q) { return noDau(cell(q, nc)).replace(/\s+/g, ' ') + '|' + String(C.normPhone(raw(q, pc)) || '').replace(/\D/g, '').slice(-9); }
+    for (var i = 1; i < reten.length; i++) if (cell(reten[i], nc)) last[khoa(reten[i])] = i;
+    for (var j = 1; j < reten.length; j++) {
+      var q = reten[j]; if (!cell(q, nc)) continue;
+      var h3 = C.parseDate(cell(q, col(hr, rc.endExt))) || C.parseDate(cell(q, col(hr, rc.end))), h = h3, k = khoa(q);
+      if (m2 && h3 && last[k] === j && N(cell(q, cc)) !== OK) {
+        var g = C.han226Cua(m2, cell(q, nc), raw(q, pc));
+        if (g && Math.abs(g.n - C.dayNum(h3)) <= C.TT_KHAC_KHOA) h = g.han;
+      }
+      if (!h) continue;
+      var hn = C.dayNum(h), kk = k + '|' + hn;
+      if (!nhom[kk]) { nhom[kk] = { q: q, hn: hn, ok: false }; thuTu.push(kk); }
+      if (N(cell(q, cc)) === OK) nhom[kk].ok = true;
+      if (N(cell(q, cc)) === N(FAIL_CLOSE)) nhom[kk].nghi = true;
+    }
+    thuTu.forEach(function (kk) {
+      var x = nhom[kk]; if (x.hn < a || x.hn > b) return;
+      var sale = C.saleTT(brand, hr, x.q); if (!canSee(user, sale)) return;
+      var sk = noDau(sale) || '(chưa ghi sale)', o = out.sale[sk] || (out.sale[sk] = { ten: T(sale) || '(chưa ghi sale)', den: 0, ok: 0, cho: 0 });
+      var cho = !x.ok && !x.nghi && tn <= C.dayNum(C.addMonths(C.addDays({ y: 1970, m: 1, d: 1 }, x.hn), C.TAI_KI_THANG));
+      o.den++; out.den++; if (x.ok) { o.ok++; out.ok++; } else if (cho) { o.cho++; out.cho++; }
+    });
+    return out;
   };
   // Doi tien chot / tai ki sang tien SAU KHI TRU hoan hoc phi; giu tien goc o tienChotGoc, tienTaiKiGoc. Goi 1 lan.
   C.tkTruHoan = function (k) {
@@ -3880,7 +3915,7 @@ function demoCall(p) {
         }
         if (p.act === 'me') return ok({ me: st.me, thu: true });
         if (u && u.leader && p.loc) u = { ten: u.ten, saleName: p.loc, leader: false };
-        if (p.act === 'thongKe') { var tk0 = Core.thongKe(b, d.data, d.reten, u, p.tu || today, p.den || today, today, { sk: d.sk, cs: d.cs || [], ten: d.tenCS || Core.tenGhiCS, hoan: d.hoan }); tk0.ton = Core.homNay(b, d.data, d.reten, u, today).dem; return ok(tk0); }
+        if (p.act === 'thongKe') { var tk0 = Core.thongKe(b, d.data, d.reten, u, p.tu || today, p.den || today, today, { sk: d.sk, cs: d.cs || [], ten: d.tenCS || Core.tenGhiCS, hoan: d.hoan, hv: d.hv || [] }); tk0.ton = Core.homNay(b, d.data, d.reten, u, today).dem; return ok(tk0); }
         if (p.act === 'homNay') { var hn0 = Core.homNay(b, d.data, d.reten, u, today, d.hv), tn0 = Core.dayNum(Core.parseDate(today)); hn0.baoPhi = d.bp.filter(function (r) { return r.tt === 'Chờ chuyển'; }).map(function (r) { var tu = tn0 - Core.dayNum(Core.parseDate(r.today)), qua = tu >= Core.BAO_PHI_NHAC_NGAY; return { bp: r.so, kind: r.kind, row: r.row, x: r.x, f: r.f, hp: r.hp, phieu: r.phieu, ten: r.phieu.ten, sdt: r.src.sdt, coSo: r.src.coSo, sale: r.src.sale, soTien: r.phieu.soTien, khoa: r.phieu.khoa, ngayLap: r.today, tuoi: tu, qua: qua, lyDo: qua ? 'Gửi ' + tu + ' ngày, chưa chuyển: gọi nhắc phụ huynh' : (tu ? 'Gửi ' + tu + ' ngày trước' : 'Gửi hôm nay') }; }); hn0.dem.baoPhi = hn0.baoPhi.length; var tre0 = hn0.baoPhi.filter(function (x) { return x.qua; }).length; if (tre0) hn0.canhBao.push(tre0 + ' phiếu báo học phí đã gửi từ ' + Core.BAO_PHI_NHAC_NGAY + ' ngày trở lên mà phụ huynh chưa chuyển. Xem mục Chờ PH chuyển và gọi nhắc.'); return ok(hn0); }
         if (p.act === 'baoPhi') { var rw0 = p.kind === 'reten' ? d.reten : d.data, sr0 = Core.dkNguon(b, p.kind, rw0, Number(p.row)); if (p.kind === 'reten') sr0.loai = 'Retention'; var e0 = Core.kiemPhieuThu(b, p.dk); if (!p.dk.khoaHoc) e0.push('Chọn khoá học.'); if (!Core.parseDate(p.dk.ngayBatDau || '')) e0.push('Điền ngày bắt đầu học.'); if (!Core.soTien(p.hp)) e0.push('Điền học phí cần đóng.'); if (!sr0.ten) e0.push('Khách chưa có tên bé: điền tên bé, bấm Lưu, rồi mới tạo phiếu báo phí.'); if (e0.length) return ok({ ok: false, loi: e0 });
           var sl0 = u.saleName || sr0.sale, tk0 = Core.chonTaiKhoan(b, DEMO_TK, sl0, sr0.coSo); if (!tk0) return ok({ ok: false, loi: ['Chưa có tài khoản nhận tiền cho sale ' + sl0 + '. Nhắn chị Hoa cập nhật rồi tạo lại phiếu.'] });
@@ -4126,6 +4161,7 @@ function tkKhoang(k) {
   if (k === 'homqua') { var y = Core.addDays(t, -1); return [f(y), f(y)]; }
   if (k === '7ngay') return [f(Core.addDays(t, -6)), f(t)];
   if (k === 'thang') return [f({ y: t.y, m: t.m, d: 1 }), f(t)];
+  if (k === 'thangtruoc') { var d1 = Core.addDays({ y: t.y, m: t.m, d: 1 }, -1); return [f({ y: d1.y, m: d1.m, d: 1 }), f(d1)]; } // 07/12/2026: xem % tai tuc ca thang
   return [f(t), f(t)];
 }
 function moHieuQua() { st.tab = 'hieuqua'; st.tkK = st.tkK || 'homnay'; st.tk = null; render(); taiTk(); window.scrollTo(0, 0); }
@@ -4138,15 +4174,25 @@ function taiTk() {
 function trieu(n) { n = +n || 0; var a = Math.abs(n), s = a >= 1e6 ? (Math.round(a / 1e5) / 10).toString().replace('.', ',') + 'tr' : a ? Core.tien(a) : '0'; return (n < 0 ? '-' : '') + s; }
 function tkHoan(x) { return x.hoan ? x.hoan + ' · -' + trieu(x.tienHoan) : '0'; } // 12/11/2026: phieu hoan hoc phi Da hoan (luot · tien)
 function tyLe(a, b) { return b ? Math.round(a * 100 / b) + '%' : '-'; }
-function tkDong(ten, x, cls) {
-  var c = [C0(Core.tkViec(x)), x.data, x.cham126, x.denHT + '/' + x.hocThu, x.cham326, x.chamHV || 0, x.giaiGoi || 0, x.chot, tyLe(x.chotHT, x.denHT), x.taiKi, x.giai || 0, trieu(x.tienChot + x.tienTaiKi), tkHoan(x), trieu(x.tienGiai || 0)];
+function ttO(t) { return t && t.den ? tyLe(t.ok, t.den) + ' <small>(' + t.ok + '/' + t.den + ')</small>' : '-'; } // % tai tuc: be tai ki / be den han
+function tkDong(ten, x, cls, tt) {
+  var c = [C0(Core.tkViec(x)), x.data, x.cham126, x.denHT + '/' + x.hocThu, x.cham326, x.chamHV || 0, x.giaiGoi || 0, x.chot, tyLe(x.chotHT, x.denHT), x.taiKi, ttO(tt), x.giai || 0, trieu(x.tienChot + x.tienTaiKi), tkHoan(x), trieu(x.tienGiai || 0)];
   return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(ten) + '</td><td>' + c.join('</td><td>') + '</td></tr>';
 }
+// 07/12/2026: ghep % tai tuc (theo sale phu trach co so) vao bang theo sale; sale chi co be den han ma chua co viec thi them dong cuoi
+function tkSaleTT(k) {
+  var tt = (k.taiTuc && k.taiTuc.sale) || [], dung = {}, out = k.sale.map(function (x) {
+    var t = null; tt.forEach(function (y, i) { if (!t && Core.sameSale(x.ten, y.ten)) { t = y; dung[i] = 1; } });
+    return { ten: x.ten, tong: x.tong, tt: t };
+  });
+  tt.forEach(function (y, i) { if (!dung[i] && (!st.loc || Core.sameSale(st.loc, y.ten))) out.push({ ten: y.ten, tong: Core.tkRong(), tt: y }); });
+  return out;
+}
 function C0(n) { return '<b>' + n + '</b>'; }
-var TK_HEAD = '<thead><tr><th>Sale</th><th>Tổng lượt việc</th><th>Data mới</th><th>Chăm KH mới</th><th>Đến/hẹn HT</th><th>Gọi tái tục</th><th>Chăm HV đang học</th><th>Gọi mời giải</th><th>Chốt mới</th><th>Tỉ lệ chốt</th><th>Tái kí</th><th>ĐK giải</th><th>Tiền học phí</th><th>Hoàn HP</th><th>Lệ phí giải</th></tr></thead>';
+var TK_HEAD = '<thead><tr><th>Sale</th><th>Tổng lượt việc</th><th>Data mới</th><th>Chăm KH mới</th><th>Đến/hẹn HT</th><th>Gọi tái tục</th><th>Chăm HV đang học</th><th>Gọi mời giải</th><th>Chốt mới</th><th>Tỉ lệ chốt</th><th>Tái kí</th><th>% tái tục</th><th>ĐK giải</th><th>Tiền học phí</th><th>Hoàn HP</th><th>Lệ phí giải</th></tr></thead>';
 function tkO(n, t) { return '<div><b>' + n + '</b><span>' + t + '</span></div>'; }
 function hqView() {
-  var s = locBar() + '<h3 style="margin:4px 0 8px">Hiệu quả làm việc</h3><div class="locs">' + [['homnay', 'Hôm nay'], ['homqua', 'Hôm qua'], ['7ngay', '7 ngày'], ['thang', 'Tháng này']].map(function (t) { return '<button class="' + (st.tkK === t[0] ? 'on' : '') + '" onclick="tkChon(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
+  var s = locBar() + '<h3 style="margin:4px 0 8px">Hiệu quả làm việc</h3><div class="locs">' + [['homnay', 'Hôm nay'], ['homqua', 'Hôm qua'], ['7ngay', '7 ngày'], ['thang', 'Tháng này'], ['thangtruoc', 'Tháng trước']].map(function (t) { return '<button class="' + (st.tkK === t[0] ? 'on' : '') + '" onclick="tkChon(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   var k = st.tk;
   if (!k) return s + '<div class="spin">Đang tính...</div>';
   if (k.loi) return s + '<div class="err">' + esc(k.loi) + '</div>';
@@ -4161,11 +4207,11 @@ function hqView() {
     tkO(g.hvVang, 'Vắng lâu') + tkO(g.hvHetKhoa, 'Sắp hết khoá') + tkO(g.hvKhongDeu, 'Đi học không đều') + '</div>';
   s += '<div class="tkh"><b>Kết quả</b></div><div class="tkg">' +
     tkO(g.chot, 'Chốt khách mới (thu ' + trieu(g.hoan ? g.tienChotGoc : g.tienChot) + ')') + tkO(tyLe(g.chotHT, g.denHT), 'Bé đến học thử đã chốt (' + g.chotHT + '/' + g.denHT + ')') +
-    tkO(g.taiKi, 'Tái kí (' + trieu(g.hoan ? g.tienTaiKiGoc : g.tienTaiKi) + ')') + tkO(trieu(tien), 'Tổng tiền học phí' + (g.hoan ? ' (đã trừ hoàn)' : '')) + tkO(g.giai, 'Bé đăng kí giải (lệ phí ' + trieu(g.tienGiai) + ')') + (g.hoan ? tkO(g.hoan + ' lượt', 'Hoàn học phí (-' + trieu(g.tienHoan) + ')') : '') + '</div>' +
+    tkO(g.taiKi, 'Tái kí (' + trieu(g.hoan ? g.tienTaiKiGoc : g.tienTaiKi) + ')') + tkO(trieu(tien), 'Tổng tiền học phí' + (g.hoan ? ' (đã trừ hoàn)' : '')) + tkO(g.giai, 'Bé đăng kí giải (lệ phí ' + trieu(g.tienGiai) + ')') + (g.hoan ? tkO(g.hoan + ' lượt', 'Hoàn học phí (-' + trieu(g.tienHoan) + ')') : '') + (k.taiTuc ? tkO(k.taiTuc.den ? tyLe(k.taiTuc.ok, k.taiTuc.den) : '-', '% tái tục: ' + k.taiTuc.ok + ' bé tái kí / ' + k.taiTuc.den + ' bé đến hạn' + (k.taiTuc.cho ? ' (' + k.taiTuc.cho + ' bé còn trong hạn tái kí)' : '')) : '') + '</div>' +
     (g.hoan ? '<div class="sub" style="margin:-4px 2px 8px">Tiền thu khi chốt, tái kí là số gốc. Tổng tiền học phí và bảng theo sale đã trừ ' + Core.tien(g.tienHoan) + 'đ hoàn học phí (phiếu "Đã hoàn", trừ vào sale chốt khoá gốc, theo ngày hoàn tiền).</div>' : '');
   if (k.ton) s += '<div class="tkh"><b>Việc còn tồn lúc này</b></div><div class="tkg">' + tkO(k.ton.canGoi || 0, 'Cần gọi') + tkO(k.ton.hocThuChuaChot || 0, 'Học thử xong, chưa chốt') + tkO(k.ton.taiTuc || 0, 'Tái tục sắp hạn') + '</div>';
-  if (k.sale.length > 1 || !st.loc) {
-    s += '<div class="tkh"><b>Theo sale</b> · xếp theo tổng lượt việc</div><div class="tkw"><table class="tk">' + TK_HEAD + '<tbody>' + tkDong('TỔNG', g, 'tg') + k.sale.map(function (x) { return tkDong(x.ten, x.tong); }).join('') + '</tbody></table></div>';
+  if (tkSaleTT(k).length > 1 || !st.loc) {
+    s += '<div class="tkh"><b>Theo sale</b> · xếp theo tổng lượt việc</div><div class="tkw"><table class="tk">' + TK_HEAD + '<tbody>' + tkDong('TỔNG', g, 'tg', k.taiTuc) + tkSaleTT(k).map(function (x) { return tkDong(x.ten, x.tong, '', x.tt); }).join('') + '</tbody></table></div>';
   }
   if (k.soNgay > 1) {
     var nd = {}; k.sale.forEach(function (x) { Object.keys(x.ngay).forEach(function (n) { nd[n] = Core.tkCong(nd[n] || Core.tkRong(), x.ngay[n]); }); });
@@ -4173,7 +4219,7 @@ function hqView() {
     s += '<div class="tkh"><b>Theo ngày</b></div><div class="tkw"><table class="tk">' + TK_HEAD.replace('<th>Sale</th>', '<th>Ngày</th>') + '<tbody>' + ds.map(function (n) { return tkDong(n, nd[n]); }).join('') + '</tbody></table></div>';
   }
   if (!k.sale.length) s += '<div class="empty">Chưa có việc nào được ghi nhận trong khoảng này.</div>';
-  s += '<div class="sub">Cách đếm: "Chăm KH mới", "Gọi tái tục", "Gọi mời giải" là khách có ngày gọi, ngày chăm sóc hoặc ghi chú "dd/mm:" đúng ngày đó trong file 1.26, 3.26 và tab DATA SỰ KIỆN (1 khách tính 1 lần/ngày). "Chăm HV đang học" lấy từ nút Ghi ở mục Việc cần xử lý của bảng điều hành (file 2.26 SALE CHĂM SÓC, có từ 05/11/2026), 1 bé tính 1 lần/ngày. Tổng lượt việc = data mới + chăm KH mới + hẹn học thử + gọi tái tục + chăm HV + gọi mời giải. Chốt, tái kí, đăng kí giải theo ngày nhận tiền. Tiền học phí không gồm lệ phí giải, đã trừ phiếu hoàn học phí "Đã hoàn" (trừ sale chốt khoá gốc vào ngày hoàn tiền; khoá mới trừ tiền chốt, tái kí trừ tiền tái kí). Từ 07/11/2026 app chụp số mỗi ngày, nên số những ngày trước 07/11 có thể thiếu do ngày gọi trong Sheet bị ghi đè. Chưa có chỉ tiêu: dùng 1 tháng số này làm mốc.</div>';
+  s += '<div class="sub">Cách đếm: "Chăm KH mới", "Gọi tái tục", "Gọi mời giải" là khách có ngày gọi, ngày chăm sóc hoặc ghi chú "dd/mm:" đúng ngày đó trong file 1.26, 3.26 và tab DATA SỰ KIỆN (1 khách tính 1 lần/ngày). "Chăm HV đang học" lấy từ nút Ghi ở mục Việc cần xử lý của bảng điều hành (file 2.26 SALE CHĂM SÓC, có từ 05/11/2026), 1 bé tính 1 lần/ngày. Tổng lượt việc = data mới + chăm KH mới + hẹn học thử + gọi tái tục + chăm HV + gọi mời giải. Chốt, tái kí, đăng kí giải theo ngày nhận tiền. Tiền học phí không gồm lệ phí giải, đã trừ phiếu hoàn học phí "Đã hoàn" (trừ sale chốt khoá gốc vào ngày hoàn tiền; khoá mới trừ tiền chốt, tái kí trừ tiền tái kí). Từ 07/11/2026 app chụp số mỗi ngày, nên số những ngày trước 07/11 có thể thiếu do ngày gọi trong Sheet bị ghi đè. Chưa có chỉ tiêu: dùng 1 tháng số này làm mốc. "% tái tục" (từ 07/12/2026, ITALY và 4YOU 1 kiểu): bé có hạn khoá (3.26, lấy hạn 2.26 nếu đã cộng hạn) rơi vào khoảng đang xem, tính cho sale phụ trách cơ sở; bé đã tái kí ở bất kì ngày nào đều tính. Bé chưa chốt mà hết hạn chưa quá 1 tháng vẫn còn cơ hội, nên khoảng gần đây % sẽ còn tăng; xem cả tháng thì bấm Tháng trước.</div>';
   s += '<div class="btns" style="margin-top:10px"><button onclick="setTab(\'homnay\')">← Về Hôm nay</button></div>';
   return s;
 }
