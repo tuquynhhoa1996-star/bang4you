@@ -1,0 +1,38 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>[CRM THU] Thẻ Pipeline cho bảng điều hành</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef1f6;color:#1b2333}
+header{background:#0b3d91;color:#fff;padding:12px 16px}header.y{background:#13803d}.banner{background:#fff3cd;color:#7a5b00;padding:8px 14px;font-size:13px;border-bottom:1px solid #f0d98a}
+main{max-width:980px;margin:0 auto;padding:12px}.card{background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px #0001}
+.sub{color:#667;font-size:13px}.seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:8px;border:0;border-radius:8px;background:rgba(255,255,255,.2);color:#fff;font-weight:600;font-size:14px}.seg button.on{background:#fff;color:#0b3d91}
+select,input{width:100%;padding:10px;border:1px solid #cfd6e2;border-radius:9px;font:inherit;background:#fff}button.go{padding:11px;border:0;border-radius:9px;background:#0b3d91;color:#fff;font-weight:700;font-size:15px;width:100%;margin-top:8px}
+.steps{display:flex;flex-wrap:wrap;gap:8px}.st{flex:1;min-width:92px;background:#f4f7fc;border-radius:10px;padding:8px;text-align:center}.st b{display:block;font-size:24px;color:#0b3d91}.st small{color:#667}.st i{display:block;font-style:normal;font-size:12px;color:#14703a;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 4px;text-align:center}th{color:#667;font-weight:600;border-bottom:1px solid #dde}td:first-child,th:first-child{text-align:left}.err{background:#ffe6e3;color:#8c1d14;border-radius:9px;padding:8px 10px;margin:8px 0;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header id="hd"><b>Thẻ Pipeline (bản thử)</b> <span class="sub" style="color:#dfe8fb" id="who"></span><div class="seg" id="seg" style="display:none"><button id="bIS" class="on" onclick="doiBrand('IS')">ITALY SPORT</button><button id="b4Y" onclick="doiBrand('4Y')">4YOU SPORT</button></div></header>
+<div class="banner"><b>BẢN THỬ</b>: thẻ này sẽ gắn vào bảng điều hành sau khi chị duyệt. Số lấy cùng một nguồn với tab Pipeline trong App Sale CRM thử (bản chép 5 phút của 1.26). Chỉ tài khoản kiểm thử xem được.</div>
+<main id="app"></main>
+<script>
+var GAS='https://script.google.com/macros/s/AKfycbzkD9P5erPjAh90TZMniGP8WjrC8eI2P06TfmS5JS8ag8OIDuiCdGghsct8OFgdULbReQ/exec', CRM='https://javis.srv2114540.hstgr.cloud/ext/ygcong/crm';
+var S={brand:'IS',thang:'',token:localStorage.getItem('bdhcrm_token')||'',d:null,err:''};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function pct(v){return v==null?'-':String(v).replace('.',',')+'%'}
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b),credentials:'omit'}).then(function(r){return r.json()})}
+function dang(){var u=document.getElementById('lu').value,p=document.getElementById('lp').value;post(GAS,{act:'dangNhap',u:u,pin:p,brand:S.brand}).then(function(j){if(!j.ok)throw new Error(j.loi||'Sai tên hoặc PIN');S.token=j.data.token;localStorage.setItem('bdhcrm_token',S.token);tai()}).catch(function(e){S.err=e.message;ve()})}
+function doiBrand(b){S.brand=b;S.thang='';S.d=null;tai()}
+function loc(){S.thang=document.getElementById('th').value;tai()}
+function tai(){S.err='';post(CRM,{act:'pipeline',brand:S.brand,token:S.token,thang:S.thang||thangNay()}).then(function(j){if(j.tat){S.err='CRM đang tắt hoặc tài khoản này chưa được xem bản thử.';S.d=null}else if(!j.ok){if(j.loi==='token'){localStorage.removeItem('bdhcrm_token');S.token=''}S.err=j.cu?'Bản sao dữ liệu đang cũ, thử lại sau ít phút.':(j.loi||'Không đọc được');S.d=null}else{S.d=j.data;S.doc=j.doc;S.thang=S.thang||thangNay()}ve()}).catch(function(e){S.err=e.message;ve()})}
+function thangNay(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)}
+function ve(){var h='';document.getElementById('seg').style.display=S.token?'flex':'none';document.getElementById('bIS').className=S.brand==='IS'?'on':'';document.getElementById('b4Y').className=S.brand==='4Y'?'on':'';document.getElementById('hd').className=S.brand==='4Y'?'y':'';
+ if(!S.token){h='<div class="card"><b>Đăng nhập tài khoản kiểm thử</b><div class="sub">Dùng tên và mã PIN của bảng điều hành.</div><label class="sub">Tên đăng nhập</label><input id="lu" autocapitalize="none"><label class="sub">Mã PIN</label><input id="lp" type="password" inputmode="numeric"><button class="go" onclick="dang()">Đăng nhập</button>'+(S.err?'<div class="err">'+esc(S.err)+'</div>':'')+'</div>'}
+ else if(!S.d){h=S.err?'<div class="err">'+esc(S.err)+'</div>':'<div class="card sub">Đang tải...</div>'}
+ else{var p=S.d,t=p.tong,l=t.tl||{};
+  h='<div class="card"><div class="sub">Tháng khách vào data</div><select id="th" onchange="loc()">'+p.loc.thang.map(function(x){return'<option value="'+x+'"'+(x===S.thang?' selected':'')+'>'+x.slice(5)+'/'+x.slice(0,4)+'</option>'}).join('')+'</select></div>';
+  var st=[['Mới',t.moi,''],['Đã gọi',t.goi,pct(l.goi)],['Hẹn học thử',t.hen,pct(l.hen)],['Đã học thử',t.daht,pct(l.daht)],['Chốt',t.chot,pct(l.chot)+' / mới'],['Mất',t.mat,pct(l.mat)+' / mới']];
+  h+='<div class="card"><b>Pipeline '+(S.brand==='IS'?'ITALY SPORT':'4YOU SPORT')+' tháng '+S.thang.slice(5)+'/'+S.thang.slice(0,4)+'</b><div class="steps" style="margin-top:8px">'+st.map(function(x){return'<div class="st"><small>'+x[0]+'</small><b>'+x[1]+'</b><i>'+x[2]+'</i></div>'}).join('')+'</div><div class="sub" style="margin-top:6px">Chốt sau học thử: '+pct(l.chot_ht)+' ('+t.chot_sau_ht+'/'+t.daht+')</div></div>';
+  h+='<div class="card"><b>Theo sale</b><table><tr><th>Sale</th><th>Mới</th><th>Gọi</th><th>Hẹn</th><th>HT</th><th>Chốt</th><th>Mất</th><th>Chốt/mới</th></tr>'+p.sale.map(function(a){return'<tr><td>'+esc(a.sale)+'</td><td>'+a.moi+'</td><td>'+a.goi+'</td><td>'+a.hen+'</td><td>'+a.daht+'</td><td>'+a.chot+'</td><td>'+a.mat+'</td><td>'+pct(a.tl.chot)+'</td></tr>'}).join('')+'</table></div>';
+  h+='<div class="card sub">Đọc từ bản chép lúc '+esc(S.doc&&S.doc.capNhat||'?')+'. '+esc(p.doiSoat.ghiChu)+'</div>'}
+ document.getElementById('app').innerHTML=h}
+S.token?tai():ve();
+</script></body></html>
