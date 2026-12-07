@@ -1094,9 +1094,9 @@ var Core = (function () {
     if (!nt) errs.push('Thu thêm cần ngày nhận tiền (ngày/tháng/năm).');
     if (ht && o.payMethod && o.payMethod.length && !hasOpt(o.payMethod, ht)) errs.push('Hình thức nhận tiền "' + ht + '" không có trong danh sách.');
     // 07/11/2026: thu tien lai tren dong 1.26 da dong tu lau = TAI DANG KI -> phai nhap o man Tai tuc (3.26), khong them dong 1.26 (dem doanh thu 2 lan)
-    var cuTien = C.parseDate(cell(r, col(h, d.payDate)), td.y), hc = o.reten ? C.hanCuoi(brand, o.reten, C.normPhone(raw(r, col(h, d.phone))), cell(r, col(h, d.name))) : null;
+    var cuTien = C.parseDate(cell(r, col(h, d.payDate)), td.y), hc = o.reten ? C.hanCuoi(brand, o.reten, C.normPhone(raw(r, col(h, d.phone))), cell(r, col(h, d.name)), o.hv) : null;
     if (!errs.length && hc && nt && C.laTaiKi(hc.han, nt))
-      errs.push('Bé có khoá học hết hạn ngày ' + C.fmtDate(hc.han) + ' (dòng ' + hc.dong + ' file 3.26), đóng lại trong vòng 1 tháng sau hạn nên tính TÁI KÍ: nhập ở màn Tái tục (3.26), không nhập ở 1.26.');
+      errs.push('Bé có khoá học hết hạn ngày ' + C.fmtDate(hc.han) + (hc.nguon === '2.26' ? ' (theo sổ 2.26)' : ' (dòng ' + hc.dong + ' file 3.26)') + ', đóng lại trong vòng 1 tháng sau hạn nên tính TÁI KÍ: nhập ở màn Tái tục (3.26), không nhập ở 1.26.');
     else if (!errs.length && !hc && cuTien && nt && C.dayNum(nt) - C.dayNum(cuTien) > 60)
       errs.push('Bé đã đóng tiền ở dòng này ngày ' + C.fmtDate(cuTien) + ' (hơn 60 ngày trước). Đây là TÁI ĐĂNG KÍ: nhập ở màn Tái tục (file 3.26), không nhập ở 1.26 để tránh đếm doanh thu 2 lần. Nếu đúng là bổ sung học phí khoá đầu thì báo HCNS nhập tay.');
     // 07/11/2026: chong thu 2 lan - cung SDT da co dung so tien nay cung ngay nhan tien (vd dong cu, hoac lan bam truoc da ghi)
@@ -1331,7 +1331,7 @@ var Core = (function () {
     if (exp && ((exp.sdt && C.normPhone(exp.sdt) !== sdt) || (exp.ten != null && noDau(exp.ten) !== noDau(ten)))) return { ok: false, errors: ['Dòng này vừa bị thay đổi trong file 3.26. Tải lại rồi sửa lại.'] };
     if (!C.canTouch(user, sale)) return { ok: false, errors: ['Học sinh này do ' + sale + ' phụ trách, bạn không sửa được.'] };
     if (N(T(ch.chot)) === N(DONE_CLOSE) && T(ch.ngayTien)) {
-      var ntq = C.parseDate(ch.ngayTien, td.y), hq = C.hanCuoi(brand, reten, sdt, ten);
+      var ntq = C.parseDate(ch.ngayTien, td.y), hq = C.hanCuoi(brand, reten, sdt, ten, o.hv);
       // 13/11/2026 chi Hoa: be dang hoc 2.26 da HET BUOI = het khoa -> tai ki, khong chan theo han 3.26 cu
       var hbq = o.hv ? C.hetBuoiMap(o.hv)[C.hvKey(ten, sdt)] : null;
       if (ntq && hq && hbq == null && !C.laTaiKi(hq.han, ntq)) return { ok: false, errors: ['Bé hết hạn khoá ngày ' + C.fmtDate(hq.han) + ', đóng lại ngày ' + C.fmtDate(ntq) + ' là quá 1 tháng nên tính KHÁCH MỚI: nhập ở tab Học viên (file 1.26), không nhập tái kí ở 3.26.'] };
@@ -1469,7 +1469,16 @@ var Core = (function () {
   };
   // 07/11/2026 chi Hoa: be nghi roi quay lai hoc - trong 1 thang sau han (NGAY KET THUC SAU KHI GIA HAN, khong co thi NGAY KET THUC) = TAI KI (3.26);
   // qua 1 thang = KHACH MOI (1.26). hanCuoi: han muon nhat cua be (cung SDT, cung ten neu co ten) trong 3.26.
-  C.hanCuoi = function (brand, reten, sdt, ten) {
+  // 06/12/2026 (t_e33423e6c25b, be Le Bao An THCS Quan Bau, co Nga): 3.26 chua co dong cho khoa dang hoc (dong chot cu van ghi han khoa truoc) ma 2.26 con han toi 01/2027
+  // -> tai ki bi bao 'qua 1 thang = KHACH MOI'. hv (2.26, tuy chon): lay han muon nhat giua 3.26 va 2.26 (cung ten + SDT). Khong co hv thi chay nhu cu.
+  C.hanCuoi = function (brand, reten, sdt, ten, hv) {
+    var b3 = C.hanCuoi326(brand, reten, sdt, ten);
+    if (!hv || !hv.length || !sdt) return b3;
+    var g = C.han226Map(hv)[C.hvKey(ten, sdt)];
+    if (g && (!b3 || g.n > C.dayNum(b3.han))) return { han: g.han, dong: b3 ? b3.dong : 0, nguon: '2.26', ma: g.ma };
+    return b3;
+  };
+  C.hanCuoi326 = function (brand, reten, sdt, ten) {
     if (!reten || reten.length < 2 || !sdt) return null;
     var rc = C.BRANDS[brand].reten, h = C.header(reten[0]), pc = col(h, rc.phone), nc = col(h, rc.name), ec = col(h, rc.endExt), kc = col(h, rc.end), best = null, dong = 0;
     if (pc < 0) return null;
@@ -1491,9 +1500,9 @@ var Core = (function () {
     return { loai: 'moi', text: 'Hết hạn ' + f(han) + ', đã quá 1 tháng: là KHÁCH MỚI, nhập ở + Data mới (1.26).' };
   };
   // gan nhan cho ca danh sach: lap chi muc SDT 1 lan (danh sach 1.26 vai nghin dong), cung luat voi hanCuoi
-  C.ganQuayLai = function (brand, list, reten, today) {
+  C.ganQuayLai = function (brand, list, reten, today, hv) {
     if (!list || !list.length || !reten || reten.length < 2) return list;
-    var rc = C.BRANDS[brand].reten, h = C.header(reten[0]), pc = col(h, rc.phone), nc = col(h, rc.name), ec = col(h, rc.endExt), kc = col(h, rc.end), idx = {};
+    var rc = C.BRANDS[brand].reten, h = C.header(reten[0]), pc = col(h, rc.phone), nc = col(h, rc.name), ec = col(h, rc.endExt), kc = col(h, rc.end), idx = {}, h226 = hv && hv.length ? C.han226Map(hv) : null;
     if (pc < 0) return list;
     for (var i = 1; i < reten.length; i++) {
       var r = reten[i], sd = C.normPhone(raw(r, pc)); if (!sd) continue;
@@ -1504,6 +1513,7 @@ var Core = (function () {
       var sdt = C.normPhone(x.sdt || ''), l = sdt && idx[sdt]; if (!l || x.quayLai) return;
       var t = x.ten ? noDau(x.ten) : '', best = null;
       l.forEach(function (o) { if (t && o.t && o.t !== t) return; if (!best || C.dayNum(o.e) > C.dayNum(best)) best = o.e; });
+      if (h226 && x.ten) { var g2 = h226[C.hvKey(x.ten, sdt)]; if (g2 && (!best || g2.n > C.dayNum(best))) best = g2.han; } // 06/12/2026: han 2.26 muon hon thi lay 2.26
       var q = best ? C.huongQuayLai(best, today) : null; if (q) x.quayLai = q;
     });
     return list;
@@ -2468,6 +2478,288 @@ var Core = (function () {
     if (C.dayNum(cur) !== C.dayNum(hanCu)) { notes.push('2.26: hạn dòng ' + v2.row + ' đã bị đổi thành ' + C.fmtDate(cur) + ' (phiếu ghi hạn cũ ' + p.hanCu + '), không ghi đè. Sale lập phiếu mới nếu vẫn cần.'); return ket(); }
     e226 = { tab: v2.tab, row: v2.row, col: v2.hanCol + 1, serial: C.dayNum(hanMoi) - C.dayNum({ y: 1899, m: 12, d: 30 }), text: C.fmtDate(hanMoi), hanCu: C.fmtDate(hanCu), note: C.chNote(p) };
     return ket();
+  };
+
+  // ---------- DOI LICH HOC (07/12/2026, chi Hoa duyet dung, task t_17681de285b5) ----------
+  // MUC 1: chi doi thu/ca, giu nguyen goi, so buoi/tuan, han: sale tu ghi thang o THU 2..CN cua 2.26, ghi nhat ky.
+  // MUC 2: chuyen 1 buoi/tuan (tam, han) hoac doi han: phieu 'Chờ xác nhận', HCNS xac nhan moi ghi.
+  // Quy dinh cong han 05/11/2026: chuyen tam cong (Y-X) x (k-1)/k ngay; chuyen han: han = ngay chuyen + so buoi con x 7;
+  // khoa TREN 4 thang: khong tinh lai han luc chuyen (cuoi khoa moi cong phan buoi hut, bang dieu hanh doc tu o NOTE).
+  C.DL_TAB = 'PHIẾU ĐỔI LỊCH';
+  C.DL_HD = ['Số phiếu', 'Thương hiệu', 'Ngày lập', 'Tên bé', 'SĐT', 'Mã HV', 'Cơ sở', 'Loại', 'Lịch cũ', 'Lịch mới', 'Lý do', 'HCNS XÁC NHẬN', 'Kết quả ghi', 'Cập nhật', 'Khoá bé', 'Sale lập', 'Từ ngày', 'Đến ngày', 'Hạn cũ', 'Hạn mới', 'Ghi chú', 'Trạng thái lịch'];
+  C.DL_NK_TAB = 'NHẬT KÝ ĐỔI LỊCH';
+  C.DL_NK_HD = ['Lúc', 'Thương hiệu', 'Người thực hiện', 'Tên bé', 'SĐT', 'Mã HV', 'Cơ sở', 'Dòng 2.26', 'Việc', 'Số phiếu', 'Lịch cũ', 'Lịch mới', 'Hạn cũ', 'Hạn mới', 'Ghi chú'];
+  C.DL_TAM = 'Chuyển tạm 1 buổi/tuần'; C.DL_HAN = 'Chuyển hẳn 1 buổi/tuần'; C.DL_DOIHAN = 'Đổi hạn';
+  C.DL_LOAI = [C.DL_TAM, C.DL_HAN, C.DL_DOIHAN];
+  C.DL_CHO_NGAY = 'Chờ ngày đổi'; C.DL_DA_DOI = 'Đã đổi lịch'; C.DL_DA_TRA = 'Đã trả lịch cũ'; C.DL_XEM = 'Cần HCNS xem';
+  var DL_TRONG = '(chưa xếp)';
+  function dlHead(rows) {
+    for (var i = 0; i < Math.min(6, (rows || []).length); i++) if ((rows[i] || []).some(function (x) { var k = NC(x); return k === NC('TÊN HỌC SINH') || k === NC('TÊN HỌC VIÊN'); })) {
+      var h = {}; rows[i].forEach(function (x, j) { var k = NC(x); if (k && h[k] == null) h[k] = j; });
+      return { hr: i, h: h };
+    }
+    return null;
+  }
+  C.dlCotThu = function (h) { var out = []; for (var i = 0; i < 7; i++) out.push(cot1(h, i === 6 ? ['CN', 'CHỦ NHẬT'] : ['THỨ ' + (i + 2)])); return out; };
+  // 'ca  3' -> 'CA 3'. Khong phai dang CA n thi tra ''.
+  C.dlCa = function (s) { var m = N(s).match(/^CA ?(\d{1,2})$/); return m ? 'CA ' + (+m[1]) : ''; };
+  // lich = mang 7 o (Thu 2..CN)
+  C.dlLichText = function (lich) {
+    var out = [];
+    (lich || []).forEach(function (v, i) { v = T(v); if (v) { var ca = C.dlCa(v); out.push(TH_TEN[i] + ' ' + (ca ? ca.replace('CA', 'ca') : v)); } });
+    return out.length ? out.join(', ') : DL_TRONG;
+  };
+  C.dlDocLich = function (text) {
+    var out = ['', '', '', '', '', '', ''], s = T(text);
+    if (!s) return null;
+    if (N(s) === N(DL_TRONG)) return out;
+    var ok = s.split(',').every(function (p) {
+      p = T(p);
+      for (var i = 0; i < 7; i++) if (N(p).indexOf(N(TH_TEN[i]) + ' ') === 0) { var ca = C.dlCa(p.slice(TH_TEN[i].length)); if (!ca) return false; out[i] = ca; return true; }
+      return false;
+    });
+    return ok ? out : null;
+  };
+  C.dlSoNgayHoc = function (lich) { return (lich || []).filter(function (v) { return T(v); }).length; };
+  function dlCungLich(a, b) { for (var i = 0; i < 7; i++) if (N((a || [])[i]) !== N((b || [])[i])) return false; return true; }
+  // danh sach (thu, ca) cua co so: cap nao co tu 3 be DANG HOC tro len trong tab, cong cap be dang hoc
+  C.dlDsCa = function (rows, lichBe) {
+    var hd = dlHead(rows); if (!hd) return [];
+    var cot = C.dlCotThu(hd.h), tt = cot1(hd.h, ['TÌNH TRẠNG KH', 'TÌNH TRẠNG KHÓA HỌC', 'TÌNH TRẠNG KHOÁ HỌC', 'TÌNH TRẠNG']), dem = {};
+    for (var j = hd.hr + 1; j < rows.length; j++) {
+      if (!/^ĐANG HỌC/.test(NC(cell(rows[j], tt)))) continue;
+      for (var i = 0; i < 7; i++) { var ca = C.dlCa(cell(rows[j], cot[i])); if (ca && cot[i] >= 0) dem[i + '|' + ca] = (dem[i + '|' + ca] || 0) + 1; }
+    }
+    (lichBe || []).forEach(function (v, i) { var ca = C.dlCa(v); if (ca) dem[i + '|' + ca] = Math.max(dem[i + '|' + ca] || 0, 3); });
+    return Object.keys(dem).filter(function (k) { return dem[k] >= 3 && cot[+k.split('|')[0]] >= 0; }).map(function (k) { return { t: +k.split('|')[0], ca: k.split('|')[1] }; })
+      .sort(function (a, b) { return a.t - b.t || (+a.ca.slice(3)) - (+b.ca.slice(3)); });
+  };
+  C.dlSoThang = function (khoa) {
+    var k = N(khoa), m = k.match(/(\d+) ?TH[AÁ]NG/);
+    if (m) return +m[1];
+    m = k.match(/(\d) ?N[AĂ]M/); return m ? +m[1] * 12 : null;
+  };
+  // tim be trong DUNG tab co so, doc lich, han, so buoi. Tra {ok:false,why} hoac thong tin
+  C.dlThongTin = function (tabs, f) {
+    var loc = {}, cs = N(f && f.coSo);
+    Object.keys(tabs || {}).forEach(function (tab) { if (!cs || N(tab.replace(/^BĐ\s+/, '')) === cs) loc[tab] = tabs[tab]; });
+    var v = C.blViTri226(loc, f || {});
+    if (!v.ok) return { ok: false, why: v.why };
+    if (v.nhieu) return { ok: false, why: '2.26 có nhiều dòng trùng tên + SĐT, nhờ HCNS gộp hoặc sửa tay để khỏi đổi nhầm bé.' };
+    var rows = tabs[v.tab], hd = dlHead(rows), one = {}; one[v.tab] = rows;
+    var x = C.hv226(one).filter(function (y) { return y.row === v.row; })[0], r = rows[v.row - 1] || [], cot = C.dlCotThu(hd.h);
+    var lich = cot.map(function (c) { return c >= 0 ? T(r[c]) : ''; });
+    var m = N((x.khoa || '') + ' ' + (x.lop || '')).match(/TUẦN ?(\d) ?B/), k = m ? +m[1] : (C.dlSoNgayHoc(lich) || null);
+    return { ok: true, tab: v.tab, row: v.row, ten: x.ten, sdt: x.sdt, ma: x.ma || '', coSo: x.coSo, khoa: x.khoa, lop: x.lop, tt: x.tt, con: x.con, han: x.han,
+      hanKt: cell(r, cot1(hd.h, ['NGÀY KẾT THÚC'])), hanCol: v.hanCol, cotThu: cot, lich: lich, lichText: C.dlLichText(lich), buoiTuan: k, soThang: C.dlSoThang(x.khoa), dsCa: C.dlDsCa(rows, lich) };
+  };
+  function dlChanBe(b) {
+    if (!/^ĐANG HỌC/.test(NC(b.tt))) return 'Bé ' + b.ten + ' không ở trạng thái ĐANG HỌC (hiện: ' + b.tt + '). Chỉ đổi lịch cho bé đang học.';
+    if (C.laKemRieng({ coSo: b.tab, khoa: b.khoa, lop: b.lop })) return 'Bé ' + b.ten + ' học kèm riêng, lịch xếp ở lịch kèm riêng, không đổi ở đây.';
+    if (b.cotThu.filter(function (c) { return c >= 0; }).length < 7) return 'Tab "' + b.tab + '" thiếu cột Thứ 2 đến Chủ nhật, nhờ HCNS đổi tay.';
+    return '';
+  };
+  // lich moi sale chon [{t, ca}] -> mang 7 o; loi thi day vao errs
+  function dlLichChon(b, ds, errs) {
+    var out = ['', '', '', '', '', '', ''];
+    (ds || []).forEach(function (p) {
+      var t = +p.t, ca = C.dlCa(p.ca);
+      if (!(t >= 0 && t <= 6) || !ca) { errs.push('Ca chọn không đúng dạng.'); return; }
+      if (out[t]) { errs.push(TH_TEN[t] + ' bị chọn 2 lần, mỗi ngày chỉ 1 ca.'); return; }
+      if (!b.dsCa.filter(function (x) { return x.t === t && x.ca === ca; }).length) { errs.push(TH_TEN[t] + ' ' + ca.replace('CA', 'ca') + ' không có trong danh sách ca của cơ sở ' + b.coSo + '.'); return; }
+      out[t] = ca;
+    });
+    return out;
+  };
+  // phieu doi lich con dang do cua be (cho HCNS, chua ghi, cho ngay doi, hoac dang hoc 1b tam)
+  C.dlPhieuDangDo = function (rows, key) {
+    var out = null;
+    (rows || []).forEach(function (r, i) {
+      if (i === 0 || out || T(r[14]) !== key) return;
+      var cho = N(r[11]) === N(C.PH2_CHO), ok = N(r[11]) === N(C.PH2_OK), st = N(r[21]);
+      if (cho) out = { row: i + 1, so: T(r[0]), vi: 'đang chờ HCNS xác nhận' };
+      else if (ok && !T(r[12])) out = { row: i + 1, so: T(r[0]), vi: 'HCNS vừa xác nhận, app chưa ghi xong' };
+      else if (ok && st === N(C.DL_CHO_NGAY)) out = { row: i + 1, so: T(r[0]), vi: 'đã duyệt, chờ tới ngày ' + T(r[16]) + ' mới đổi lịch' };
+      else if (ok && st === N(C.DL_DA_DOI) && N(r[7]) === N(C.DL_TAM)) out = { row: i + 1, so: T(r[0]), vi: 'bé đang học tạm 1 buổi/tuần tới ' + T(r[17]) };
+    });
+    return out;
+  };
+  // MUC 1: tra {ok, src, edits:[{col (1-based), cu, moi}], lichCu, lichMoi}
+  C.kiemDoiThu = function (brand, tabs, f, today, phieuRows) {
+    var b = C.dlThongTin(tabs, f || {}), errs = [];
+    if (!b.ok) return blLoi([b.why]);
+    var chan = dlChanBe(b); if (chan) return blLoi([chan]);
+    var la = b.lich.filter(function (v) { return v && !C.dlCa(v); });
+    if (la.length) return blLoi(['Ô lịch trong 2.26 đang ghi "' + la.join('", "') + '" (không phải dạng CA), nhờ HCNS đổi tay.']);
+    var do_ = C.dlPhieuDangDo(phieuRows, C.hvKey(b.ten, b.sdt));
+    if (do_) return blLoi(['Bé đang có phiếu đổi lịch ' + do_.so + ' (' + do_.vi + '), xử lý xong phiếu đó rồi mới đổi tiếp.']);
+    var moi = dlLichChon(b, f.lich, errs), nCu = C.dlSoNgayHoc(b.lich), nMoi = C.dlSoNgayHoc(moi), can = nCu || b.buoiTuan;
+    if (!can) errs.push('2.26 chưa có lịch và tên khoá không ghi số buổi/tuần, nhờ HCNS xếp lịch trước.');
+    else if (nMoi !== can) errs.push('Đổi thứ/ca phải giữ nguyên ' + can + ' buổi/tuần (đang chọn ' + nMoi + '). Muốn giảm còn 1 buổi thì chọn "Chuyển 1 buổi/tuần".');
+    if (!errs.length && dlCungLich(b.lich.map(C.dlCa), moi)) errs.push('Lịch mới giống hệt lịch đang học.');
+    if (errs.length) return blLoi(errs);
+    var edits = [];
+    for (var i = 0; i < 7; i++) if (N(b.lich[i]) !== N(moi[i])) edits.push({ col: b.cotThu[i] + 1, cu: b.lich[i], moi: moi[i] });
+    return { ok: true, src: b, edits: edits, lichCu: b.lichText, lichMoi: C.dlLichText(moi) };
+  };
+  function dlTronChan(x) { var f = Math.floor(x), d = x - f; return d > 0.5 + 1e-9 ? f + 1 : d < 0.5 - 1e-9 ? f : (f % 2 ? f + 1 : f); } // giong round() cua bang dieu hanh
+  // so buoi theo lich cu nam giua hom nay va ngay chuyen (khong tinh 2 dau)
+  function dlBuoiTruoc(lich, td, tu) {
+    var n = 0, a = C.dayNum(td), z = C.dayNum(tu);
+    for (var d = a + 1; d < z; d++) { var wd = new Date(d * 864e5).getUTCDay(); if (T(lich[(wd + 6) % 7])) n++; }
+    return n;
+  }
+  // MUC 2: tra {ok, src, loai, lichCu, lichMoi, tu, den, hanCu, hanMoi, cachTinh, canhBao:[], lyDo, note}
+  C.kiemDoiLich = function (brand, tabs, f, user, today, phieuRows) {
+    var td = C.parseDate(today), errs = [], b = C.dlThongTin(tabs, f || {});
+    if (!b.ok) return blLoi([b.why]);
+    var chan = dlChanBe(b); if (chan) return blLoi([chan]);
+    var loai = ph2Ly(C.DL_LOAI, T(f.loai));
+    if (!loai) return blLoi(['Chọn loại: chuyển tạm 1 buổi, chuyển hẳn 1 buổi, hoặc đổi hạn.']);
+    var do_ = C.dlPhieuDangDo(phieuRows, C.hvKey(b.ten, b.sdt));
+    if (do_) return blLoi(['Bé đang có phiếu đổi lịch ' + do_.so + ' (' + do_.vi + '). Chờ xong hoặc nhờ HCNS trả phiếu đó.']);
+    var hanCu = C.parseDate(T(b.han), td.y), hanMoi = null, tu = null, den = null, lichMoi = null, cach = '', canhBao = [];
+    if (!hanCu) return blLoi(['Bé ' + b.ten + ' chưa có hạn trong 2.26 (trống hoặc sai dạng ngày), nhờ HCNS điền hạn trước.']);
+    var hanKt = C.parseDate(T(b.hanKt), td.y);
+    if (hanKt && C.dayNum(hanKt) > C.dayNum(hanCu)) canhBao.push('Cột Ngày kết thúc (' + C.fmtDate(hanKt) + ') đang muộn hơn hạn sau Tết (' + C.fmtDate(hanCu) + '), HCNS xem lại trước khi xác nhận.');
+    if (b.lich.some(function (v) { return v && !C.dlCa(v); })) return blLoi(['Ô lịch trong 2.26 không phải dạng CA, nhờ HCNS đổi tay.']);
+    var lyDo = T(f.lyDo).replace(/\r/g, '').slice(0, 300);
+    if (lyDo.length < 3) errs.push('Ghi lý do đổi (phụ huynh nói gì).');
+    if (/^[=+\-@]/.test(lyDo)) lyDo = "'" + lyDo; // khong cho Sheet hieu la cong thuc
+    var dai = !!(b.soThang && b.soThang > 4), k = b.buoiTuan;
+    if (loai === C.DL_DOIHAN) {
+      hanMoi = T(f.hanMoi) ? C.parseDate(T(f.hanMoi), td.y) : null;
+      if (!hanMoi) errs.push('Chọn hạn mới.');
+      else {
+        var xa = C.dayNum(hanMoi) - C.dayNum(td);
+        if (xa <= 0) errs.push('Hạn mới phải sau hôm nay.');
+        else if (xa > 400) errs.push('Hạn mới xa quá 400 ngày, kiểm tra lại năm.');
+        else if (C.dayNum(hanMoi) === C.dayNum(hanCu)) errs.push('Hạn mới trùng hạn đang có.');
+        else if (C.dayNum(hanMoi) < C.dayNum(hanCu)) canhBao.push('Hạn mới SỚM hơn hạn đang có ' + (C.dayNum(hanCu) - C.dayNum(hanMoi)) + ' ngày.');
+        cach = 'Sale đề xuất hạn mới, HCNS kiểm tra.';
+      }
+      if (f.lich && f.lich.length) {
+        lichMoi = dlLichChon(b, f.lich, errs);
+        if (dlCungLich(b.lich.map(C.dlCa), lichMoi)) lichMoi = null;
+        else { tu = T(f.tu) ? C.parseDate(T(f.tu), td.y) : td; var x0 = C.dayNum(tu) - C.dayNum(td); if (x0 < 0 || x0 > 60) errs.push('Ngày bắt đầu lịch mới từ hôm nay đến 60 ngày tới.'); }
+      }
+    } else {
+      if (!k || k < 2) errs.push('Khoá của bé không phải từ 2 buổi/tuần trở lên, không chuyển 1 buổi được.');
+      if (C.dlSoNgayHoc(b.lich) === 1) errs.push('Bé đang xếp 1 buổi/tuần rồi. Chỉ đổi thứ thì dùng "Đổi thứ/ca".');
+      if (b.con != null && b.con <= 0) errs.push('Bé đã hết buổi (còn ' + b.con + '), không cộng hạn. Mời phụ huynh tái tục.');
+      lichMoi = dlLichChon(b, f.lich, errs);
+      if (C.dlSoNgayHoc(lichMoi) !== 1) errs.push('Chuyển 1 buổi/tuần thì chọn đúng 1 ca.');
+      tu = T(f.tu) ? C.parseDate(T(f.tu), td.y) : null;
+      if (!tu) errs.push('Chọn ngày bắt đầu học 1 buổi.');
+      else { var x1 = C.dayNum(tu) - C.dayNum(td); if (x1 < 0 || x1 > 60) errs.push('Ngày bắt đầu từ hôm nay đến 60 ngày tới.'); }
+      if (loai === C.DL_TAM) {
+        den = T(f.den) ? C.parseDate(T(f.den), td.y) : null;
+        if (!den) errs.push('Chọn ngày bé quay lại lịch cũ.');
+        else if (tu && C.dayNum(den) <= C.dayNum(tu)) errs.push('Ngày quay lại phải sau ngày bắt đầu.');
+        else if (tu && C.dayNum(den) - C.dayNum(tu) > 180) errs.push('Học tạm 1 buổi tối đa 180 ngày, lâu hơn thì chọn chuyển hẳn.');
+        if (!errs.length) {
+          var so = C.dayNum(den) - C.dayNum(tu), them = dlTronChan(so * (k - 1) / k);
+          if (dai) { hanMoi = hanCu; cach = 'Khoá ' + b.soThang + ' tháng (trên 4 tháng): chưa đổi hạn, cuối khoá cộng phần buổi hụt (' + so + ' ngày x ' + (k - 1) + '/' + k + ' = ' + them + ' ngày).'; }
+          else { hanMoi = C.addDays(hanCu, them); cach = so + ' ngày học 1 buổi x ' + (k - 1) + '/' + k + ' = cộng ' + them + ' ngày.'; }
+        }
+      } else if (!errs.length) {
+        if (dai) { hanMoi = hanCu; cach = 'Khoá ' + b.soThang + ' tháng (trên 4 tháng): chưa đổi hạn, cuối khoá cộng phần buổi hụt.'; }
+        else if (b.con == null) errs.push('2.26 chưa có số buổi còn lại nên không tính được hạn mới. Nhờ HCNS điền, hoặc lập phiếu "Đổi hạn".');
+        else {
+          var truoc = dlBuoiTruoc(b.lich, td, tu), R = Math.max(0, b.con - truoc);
+          if (!R) errs.push('Tới ngày chuyển bé đã hết buổi, không tính hạn 1 buổi/tuần.');
+          else {
+            hanMoi = C.addDays(tu, R * 7);
+            cach = 'Từ ' + C.fmtDate(tu) + ' còn ' + R + ' buổi x 7 ngày' + (truoc ? ' (đã trừ ' + truoc + ' buổi học trước ngày chuyển)' : '') + '.';
+            if (C.dayNum(hanMoi) <= C.dayNum(hanCu)) { cach += ' Ra ' + C.fmtDate(hanMoi) + ', không muộn hơn hạn đang có nên giữ hạn cũ.'; hanMoi = hanCu; }
+          }
+        }
+      }
+    }
+    if (errs.length) return blLoi(errs);
+    return { ok: true, src: b, loai: loai, lichCu: b.lichText, lichMoi: lichMoi ? C.dlLichText(lichMoi) : '', tu: tu ? C.fmtDate(tu) : '', den: den ? C.fmtDate(den) : '',
+      hanCu: C.fmtDate(hanCu), hanMoi: C.fmtDate(hanMoi), cachTinh: cach, canhBao: canhBao, lyDo: lyDo, note: T(f.note).replace(/\r/g, '').slice(0, 800) };
+  };
+  C.dlDonHang = function (brand, k, soPhieu, user, today, nowStr) {
+    var x = k.src, gc = [k.cachTinh].concat(k.canhBao || [], k.note ? ['Sale ghi: ' + k.note] : []).filter(Boolean).join(' ');
+    return [soPhieu, brand, today, x.ten, x.sdt, x.ma || '', x.coSo || '', k.loai, k.lichCu, k.lichMoi, k.lyDo, C.PH2_CHO, '', nowStr || '', C.hvKey(x.ten, x.sdt), user.ten || user.saleName || '', k.tu, k.den, k.hanCu, k.hanMoi, gc, ''];
+  };
+  C.dlDonDoc = function (rows) {
+    var out = [];
+    (rows || []).forEach(function (r, i) {
+      if (i === 0 || !T(r[0])) return;
+      out.push({ row: i + 1, so: T(r[0]), brand: T(r[1]), ngayLap: T(r[2]), ten: T(r[3]), sdt: T(r[4]), ma: T(r[5]), coSo: T(r[6]), loai: T(r[7]), lichCu: T(r[8]), lichMoi: T(r[9]), lyDo: T(r[10]), tt: T(r[11]), kq: T(r[12]), cn: T(r[13]), key: T(r[14]), sale: T(r[15]), tu: T(r[16]), den: T(r[17]), hanCu: T(r[18]), hanMoi: T(r[19]), note: T(r[20]), st: T(r[21]) });
+    });
+    return out;
+  };
+  // dong note o cot NOTE (dung mau HCNS de bang dieu hanh doc duoc; khong dung chu "dang ky/ki" vi bang cat ghi chu tai do)
+  C.dlNote = function (p, buoiTuan) {
+    var duoi = ' (' + p.so + ', App Sale)', moi = C.dlDocLich(p.lichMoi), cu = C.dlDocLich(p.lichCu), out = [];
+    if (p.loai === C.DL_TAM) out.push('chuyển 1b từ ' + p.tu + '-' + p.den);
+    else if (p.loai === C.DL_HAN) out.push('chuyển 1b từ ' + p.tu);
+    else if (moi && cu && C.dlSoNgayHoc(cu) === 1 && C.dlSoNgayHoc(moi) >= 2) out.push('về ' + C.dlSoNgayHoc(moi) + 'b từ ' + p.tu);
+    if (p.hanMoi !== p.hanCu) out.push('Hạn ' + p.hanCu + ' đổi thành ' + p.hanMoi);
+    return out.join('. ') + (out.length ? '' : 'Đổi lịch') + duoi;
+  };
+  function dlGhiLich(b, tuLich, sangLich) {
+    var out = [];
+    for (var i = 0; i < 7; i++) if (N(tuLich[i]) !== N(sangLich[i])) out.push({ col: b.cotThu[i] + 1, cu: b.lich[i], moi: sangLich[i] });
+    return out;
+  };
+  // Ke hoach ghi cho 1 phieu da HCNS xac nhan. Tra null neu hom nay chua co gi de lam.
+  // {lan: 'dau'|'sau', eHan: {tab,row,col,serial,text,cu}|null, eLich: [{col,cu,moi}], tab, row, note, state, ket, lichCu, lichMoi, hanCu, hanMoi}
+  C.planDoiLich = function (brand, p, tabs, today) {
+    var td = C.dayNum(C.parseDate(today)), tu = C.parseDate(p.tu), den = C.parseDate(p.den), lan = T(p.kq) ? 'sau' : 'dau';
+    if (N(p.tt) !== N(C.PH2_OK)) return null;
+    if (lan === 'sau') {
+      var cho = N(p.st) === N(C.DL_CHO_NGAY) && tu && td >= C.dayNum(tu);
+      var tra = N(p.st) === N(C.DL_DA_DOI) && p.loai === C.DL_TAM && den && td >= C.dayNum(den);
+      if (!cho && !tra) return null;
+    }
+    var out = { lan: lan, eHan: null, eLich: [], note: '', state: '', ket: '', tab: '', row: 0, lichCu: '', lichMoi: '', hanCu: '', hanMoi: '' };
+    var dung = function (why) { out.eHan = null; out.eLich = []; out.note = ''; out.state = lan === 'sau' ? C.DL_XEM : ''; out.ket = (lan === 'sau' ? T(p.kq) + ' | ' + today + ': ' : 'Không ghi gì. ') + why; return out; };
+    var b = C.dlThongTin(tabs, p);
+    if (!b.ok) return dung(b.why);
+    out.tab = b.tab; out.row = b.row;
+    var cu = C.dlDocLich(p.lichCu), moi = p.lichMoi ? C.dlDocLich(p.lichMoi) : null, nay = b.lich.map(function (v) { return C.dlCa(v) || v; });
+    if (!cu || (p.lichMoi && !moi)) return dung('Phiếu ghi lịch không đọc được, nhờ HCNS đổi tay.');
+    var chan = dlChanBe(b); if (chan) return dung(chan);
+    if (lan === 'sau') {
+      var dich, tuL, stMoi, chu;
+      if (N(p.st) === N(C.DL_CHO_NGAY)) {
+        if (p.loai === C.DL_TAM && den && td >= C.dayNum(den)) { out.state = C.DL_DA_TRA; out.ket = T(p.kq) + ' | ' + today + ': đã quá ngày quay lại, giữ lịch cũ.'; return out; }
+        dich = moi; tuL = cu; stMoi = C.DL_DA_DOI; chu = 'đã đổi sang ' + p.lichMoi;
+      } else { dich = cu; tuL = moi; stMoi = C.DL_DA_TRA; chu = 'đã trả về lịch cũ ' + p.lichCu; }
+      if (!dlCungLich(nay, dich)) {
+        if (!dlCungLich(nay, tuL)) return dung('lịch trong 2.26 đang là ' + b.lichText + ', khác phiếu, không ghi đè.');
+        out.eLich = dlGhiLich(b, tuL, dich);
+      }
+      out.state = stMoi; out.lichCu = b.lichText; out.lichMoi = C.dlLichText(dich); out.ket = T(p.kq) + ' | ' + today + ': ' + chu + '.';
+      return out;
+    }
+    var hanCu = C.parseDate(p.hanCu), hanMoi = C.parseDate(p.hanMoi), cur = C.parseDate(T(b.han)), ghi = [];
+    if (!hanCu || !hanMoi) return dung('Phiếu thiếu hạn cũ hoặc hạn mới.');
+    if (C.dayNum(hanCu) !== C.dayNum(hanMoi)) {
+      if (b.hanCol < 0) return dung('Tab "' + b.tab + '" không có cột CỘNG HẠN SAU TẾT / HẠN SAU TẾT.');
+      if (!cur) return dung('Ô hạn trong 2.26 đang trống hoặc sai dạng ngày.');
+      if (C.dayNum(cur) !== C.dayNum(hanMoi)) {
+        if (C.dayNum(cur) !== C.dayNum(hanCu)) return dung('Hạn trong 2.26 đã bị đổi thành ' + C.fmtDate(cur) + ' (phiếu ghi hạn cũ ' + p.hanCu + '), không ghi đè. Sale lập phiếu mới nếu vẫn cần.');
+        out.eHan = { tab: b.tab, row: b.row, col: b.hanCol + 1, serial: C.dayNum(hanMoi) - C.dayNum({ y: 1899, m: 12, d: 30 }), text: C.fmtDate(hanMoi), cu: C.fmtDate(cur) };
+        out.hanCu = C.fmtDate(cur); out.hanMoi = C.fmtDate(hanMoi); ghi.push('hạn ' + p.hanCu + ' thành ' + p.hanMoi);
+      }
+    }
+    if (moi) {
+      if (!dlCungLich(nay, cu) && !dlCungLich(nay, moi)) return dung('Lịch trong 2.26 đang là ' + b.lichText + ', khác lịch cũ trên phiếu (' + p.lichCu + '), không ghi đè.');
+      if (p.loai === C.DL_TAM && den && td >= C.dayNum(den)) ghi.push('đã quá ngày quay lại nên giữ lịch cũ');
+      else if (tu && td < C.dayNum(tu)) { out.state = C.DL_CHO_NGAY; ghi.push('tới ' + p.tu + ' sẽ tự đổi lịch sang ' + p.lichMoi); }
+      else {
+        if (!dlCungLich(nay, moi)) { out.eLich = dlGhiLich(b, cu, moi); out.lichCu = b.lichText; out.lichMoi = p.lichMoi; }
+        out.state = C.DL_DA_DOI; ghi.push('lịch ' + p.lichMoi + (p.loai === C.DL_TAM ? ' (tới ' + p.den + ' tự trả lịch cũ)' : ''));
+      }
+    }
+    out.note = C.dlNote(p, b.buoiTuan);
+    out.ket = 'Đã xác nhận, 2.26 dòng ' + b.row + ': ' + (ghi.length ? ghi.join('; ') : 'không đổi ô nào, đã ghi chú ở NOTE') + '.';
+    return out;
   };
 
   // ---------- PHIEU HOAN HOC PHI (12/11/2026 chi Hoa chot, BAN NHAP chua duyet) ----------
@@ -3899,6 +4191,14 @@ function demoHV(b) { var hd = ['STT', 'TÊN HỌC SINH', 'MÃ HV', 'NGÀY SINH',
   t[Object.keys(t)[0]].push(['4', 'Đào Gia Hưng', b + '-00904', '11/05/2016', 'Cấp 1', 'TH Hưng Dũng', '0915777004', 'KH 3 THÁNG', '', 'Bảo lưu', '01/08/2026', '01/11/2026', '', '4'], ['5', 'Vũ Minh Quân', b + '-00905', '02/02/2015', 'Cấp 2', 'THCS Hưng Bình', '0915777005', 'KH 6 THÁNG', '', 'Bảo lưu', '01/06/2026', '01/12/2026', '', '9']);
   t[Object.keys(t)[0]].push(['3', 'Hồ Bảo Nam', b + '-00903', '20/04/2015', 'Cấp 2', 'THCS Hưng Bình', '0915777003', 'KH 6 THÁNG', '', 'Đang học', '01/09/2026', '20/12/2026', '20/12/2026', '0']); // 11/11/2026: be het buoi truoc han
   return Core.hv226(t); }
+// du lieu mau doi lich (ten gia)
+function demoDL(b) {
+  var d = DB[b]; if (d.dlt) return d.dlt;
+  var hd = ['STT', 'TÊN HỌC SINH', 'MÃ HV', 'SĐT LIÊN HỆ', 'KHÓA HỌC', 'NOTE', 'TÌNH TRẠNG KH', 'NGÀY KẾT THÚC', 'HẠN SAU TẾT 2026', 'SỐ BUỔI CÒN LẠI', 'THỨ 2', 'THỨ 3', 'THỨ 4', 'THỨ 5', 'THỨ 6', 'THỨ 7', 'CHỦ NHẬT'];
+  var tab = b === 'IS' ? 'ĐH VINH' : 'BĐ Trung Long', rows = [hd, ['1', 'Trịnh Minh Khôi', b + '-00902', '0915777002', 'KH 3 THÁNG TUẦN 2B', '', 'Đang học', '01/02/2027', '01/02/2027', '16', 'CA 3', '', '', 'CA 3', '', '', '']];
+  ['CA 3|CA 3', '|CA 4', 'CA 4|'].forEach(function (m, j) { var a = m.split('|'); for (var n = 0; n < 3; n++) rows.push([String(10 + j * 3 + n), 'Bạn mẫu ' + (j * 3 + n), '', '09000000' + j + n, 'KH 3 THÁNG', '', 'Đang học', '01/03/2027', '01/03/2027', '20', a[0], a[1], j === 1 ? 'CA 2' : '', a[0], a[1], j === 2 ? 'CA 1' : '', j === 0 ? 'CA 1' : '']); });
+  var t = {}; t[tab] = rows; return (d.dlt = t);
+}
 function demoSk(hd, k, ten, sdt, giai, tien) { var r = hd.map(function () { return ''; }); r[hd.indexOf(k.name)] = ten; r[hd.indexOf(k.phone)] = sdt; r[hd.indexOf(k.giai)] = giai; r[hd.indexOf(k.amount)] = tien; r[hd.indexOf(k.source)] = 'Học viên'; return r; }
 function demoKho(b, ph, src, tien, f, u) { var d = DB[b]; ph.so = 'DEMO-' + ('000' + (++d.soP)).slice(-4); d.kho.push({ so: ph.so, phieu: ph, src: src, tien: tien, f: f, suaLan: 0, today: Sample.TODAY, u: u }); return ph; }
 function demoUser(b) { var u = st.me.brands[b]; return { ten: st.me.ten, saleName: u.sale, leader: u.leader }; }
@@ -3935,6 +4235,13 @@ function demoCall(p) {
         if (p.act === 'baoLuuDon') { var kb = Core.kiemBaoLuuDon(b, d.hv, p.f, u, today); if (!kb.ok) return ok({ ok: false, loi: kb.errors }); d.bld = d.bld || []; var sob = 'BL-DEMO-' + (d.bld.length + 1); d.bld.push({ so: sob, ten: kb.src.ten, ngay: kb.ngay, lyDo: kb.lyDo, note: kb.note, tt: Core.BL_DON_CHO, kq: '', ngayLap: today, coSo: kb.src.coSo, sale: u.saleName }); return ok({ ok: true, so: sob, phieu: { so: sob }, thongBao: 'DEMO: đã lập phiếu ' + sob + ', chờ HCNS xác nhận. Chưa đổi gì ở danh sách học viên.' }); }
         if (p.act === 'baoLuuDsDon') return ok({ ds: (d.bld || []).slice().reverse(), ly: Core.BL_LY_DO });
         if (p.act === 'nghiLuonDon' || p.act === 'congHanDon') { var ch2 = p.act === 'congHanDon', kk = ch2 ? Core.kiemCongHan(b, d.hv, p.f, u, today) : Core.kiemNghiLuon(b, d.hv, p.f, u, today); if (!kk.ok) return ok({ ok: false, loi: kk.errors }); var key2 = ch2 ? 'chd' : 'nld'; d[key2] = d[key2] || []; var so2 = (ch2 ? 'CH' : 'NL') + '-DEMO-' + (d[key2].length + 1); d[key2].push(ch2 ? { so: so2, ten: kk.src.ten, hanCu: kk.hanCu, soNgay: kk.soNgay, hanMoi: kk.hanMoi, lyDo: kk.lyDo, tt: Core.PH2_CHO, kq: '', ngayLap: today, coSo: kk.src.coSo, sale: u.saleName } : { so: so2, ten: kk.src.ten, ngay: kk.ngay, lyDo: kk.lyDo, note: kk.note, tt: Core.PH2_CHO, kq: '', ngayLap: today, coSo: kk.src.coSo, sale: u.saleName }); return ok({ ok: true, so: so2, phieu: { so: so2 }, thongBao: 'DEMO: đã lập phiếu ' + so2 + ', chờ HCNS xác nhận. Chưa đổi gì ở danh sách học viên.' }); }
+        if (/^doiLich/.test(p.act)) { var dlt = demoDL(b), dlr = d.dld = d.dld || [Core.DL_HD], dlf = p.f || {};
+          if (p.act === 'doiLichDsDon') return ok({ ds: Core.dlDonDoc(dlr).reverse() });
+          if (p.act === 'doiLichXem') { var dx = Core.dlThongTin(dlt, dlf); return ok(dx.ok ? { ok: true, lich: dx.lich, lichText: dx.lichText, dsCa: dx.dsCa, han: dx.han, con: dx.con, buoiTuan: dx.buoiTuan, soThang: dx.soThang, khoa: dx.khoa, lop: dx.lop, coSo: dx.coSo, ten: dx.ten } : { ok: false, loi: [dx.why] }); }
+          if (p.act === 'doiLichThu') { var dk1 = Core.kiemDoiThu(b, dlt, dlf, today, dlr); if (!dk1.ok) return ok({ ok: false, loi: dk1.errors }); if (p.xacNhan) dk1.edits.forEach(function (e) { dlt[dk1.src.tab][dk1.src.row - 1][e.col - 1] = e.moi; }); return ok({ ok: true, lichCu: dk1.lichCu, lichMoi: dk1.lichMoi, thongBao: 'DEMO: đã đổi lịch thành ' + dk1.lichMoi + '. Gói học và hạn giữ nguyên.' }); }
+          var dk2 = Core.kiemDoiLich(b, dlt, dlf, u, today, dlr); if (!dk2.ok) return ok({ ok: false, loi: dk2.errors });
+          if (p.act === 'doiLichTinh') return ok({ ok: true, loai: dk2.loai, lichCu: dk2.lichCu, lichMoi: dk2.lichMoi, tu: dk2.tu, den: dk2.den, hanCu: dk2.hanCu, hanMoi: dk2.hanMoi, cachTinh: dk2.cachTinh, canhBao: dk2.canhBao });
+          var dso = 'DL-DEMO-' + dlr.length; dlr.push(Core.dlDonHang(b, dk2, dso, u, today, '')); return ok({ ok: true, so: dso, thongBao: 'DEMO: đã lập phiếu ' + dso + ', chờ HCNS xác nhận. Chưa đổi gì ở danh sách học viên.' }); }
         if (p.act === 'nghiLuonDsDon') return ok({ ds: (d.nld || []).slice().reverse(), ly: Core.NL_LY_DO });
         if (p.act === 'congHanDsDon') return ok({ ds: (d.chd || []).slice().reverse() });
         if (p.act === 'lichHoc') { // DEMO: dong 2.26 gia lap quanh be tim duoc
@@ -3996,8 +4303,8 @@ function render() {
   h += '</header>';
   if (!st.thu && st.banSao) h += '<div class="banner"><b>ĐANG CHẠY THỬ</b>: dữ liệu lưu vào file bản sao, chưa vào file 1.26 thật.</div>';
   if (st.thu) h += '<div class="banner"><b>CHẾ ĐỘ THỬ</b>: lưu chỉ để xem trước, <b>không ghi vào Sheet thật</b>.' + (DEMO ? ' Dữ liệu là dữ liệu mẫu.' : '') + '</div>';
-  var body = st.tab === 'homnay' ? homView() : st.tab === 'khach' ? khachView() : st.tab === 'giai' ? giaiView() : st.tab === 'phieu' ? phieuView() : st.tab === 'muado' ? muaDoView() : st.tab === 'hoan' ? hoanView() : st.tab === 'bldon' ? blDonView() : st.tab === 'nldon' ? nlchView('NL') : st.tab === 'chdon' ? nlchView('CH') : st.tab === 'data' ? dataView() : st.tab === 'hieuqua' ? hqView() : st.tab === 'baoluu' ? blView() : themView();
-  h += '<main>' + body + '</main><nav>' + [['homnay', 'Hôm nay'], ['khach', 'Học viên'], ['data', '+ Data mới'], ['them', '+ Học thử'], ['giai', '+ Giải'], ['phieu', 'Phiếu thu']].map(function (t) { return '<button class="' + (st.tab === t[0] || (st.tab === 'muado' || st.tab === 'hoan' || st.tab === 'bldon' || st.tab === 'nldon' || st.tab === 'chdon') && t[0] === 'phieu' ? 'on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</nav>';
+  var body = st.tab === 'homnay' ? homView() : st.tab === 'khach' ? khachView() : st.tab === 'giai' ? giaiView() : st.tab === 'phieu' ? phieuView() : st.tab === 'muado' ? muaDoView() : st.tab === 'hoan' ? hoanView() : st.tab === 'bldon' ? blDonView() : st.tab === 'nldon' ? nlchView('NL') : st.tab === 'chdon' ? nlchView('CH') : st.tab === 'dldon' ? dlView() : st.tab === 'data' ? dataView() : st.tab === 'hieuqua' ? hqView() : st.tab === 'baoluu' ? blView() : themView();
+  h += '<main>' + body + '</main><nav>' + [['homnay', 'Hôm nay'], ['khach', 'Học viên'], ['data', '+ Data mới'], ['them', '+ Học thử'], ['giai', '+ Giải'], ['phieu', 'Phiếu thu']].map(function (t) { return '<button class="' + (st.tab === t[0] || (st.tab === 'muado' || st.tab === 'hoan' || st.tab === 'bldon' || st.tab === 'nldon' || st.tab === 'chdon' || st.tab === 'dldon') && t[0] === 'phieu' ? 'on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</nav>';
   $('#app').innerHTML = h;
 }
 function loginView() {
@@ -4010,8 +4317,8 @@ function doLogin() {
 }
 function pickBrand(me) { st.brand = FIX || Object.keys(me.brands)[0]; }
 function logout() { try { Object.keys(localStorage).forEach(function (k) { if (/^appsale_nho_/.test(k)) localStorage.removeItem(k); }); } catch (e) {} st.ds = null; st.dsTT = null; localStorage.removeItem('appsale_token'); st.me = null; render(); }
-function setBrand(b) { st.brand = b; st.hn = null; st.opt = {}; st.kq = []; st.ds = null; st.dsTT = null; st.tk = null; st.hoanDs = null; st.hoanDa = null; st.hBe = null; boot(); if (st.tab === 'hieuqua') taiTk(); }
-function setTab(t) { st.tab = t; render(); if (t === 'phieu') taiKho(); if (t === 'giai') giaiInit(); if (t === 'baoluu') taiBl(); if (t === 'hoan') taiHoan(); if (t === 'bldon') taiBlDon(); if (t === 'nldon') nlchTai('NL'); if (t === 'chdon') nlchTai('CH'); window.scrollTo(0, 0); }
+function setBrand(b) { st.brand = b; st.hn = null; st.opt = {}; st.kq = []; st.ds = null; st.dsTT = null; st.tk = null; st.hoanDs = null; st.hoanDa = null; st.hBe = null; st.dl = null; boot(); if (st.tab === 'dldon') setTimeout(dlTai, 0); if (st.tab === 'hieuqua') taiTk(); }
+function setTab(t) { st.tab = t; render(); if (t === 'phieu') taiKho(); if (t === 'giai') giaiInit(); if (t === 'baoluu') taiBl(); if (t === 'hoan') taiHoan(); if (t === 'bldon') taiBlDon(); if (t === 'nldon') nlchTai('NL'); if (t === 'chdon') nlchTai('CH'); if (t === 'dldon') dlTai(); window.scrollTo(0, 0); }
 function refresh() { // cap nhat nen: giu man hinh cu, chi tai lai danh sach Hom nay (tuy chon da co thi khong tai lai)
   if (st.tab === 'hieuqua') { st.tk = null; render(); taiTk(); return; }
   if (!st.opt || !st.hn || DEMO) { st.hn = null; boot(); return; }
@@ -5237,7 +5544,7 @@ function moLichHoc(L, brand) {
 function C_ZALO(p) { var s = String(p.sdt || '').split(' - ')[0].replace(/[^\d]/g, ''); return s ? 'https://zalo.me/' + s : ''; }
 // ---------- KHO PHIEU THU + SUA PHIEU (06/11/2026 team sale) ----------
 function phieuView() {
-  return '<div class="btns" style="margin-top:0"><button class="pri" onclick="setTab(\'muado\')">+ Phiếu mua đồ (không kèm học phí)</button><button onclick="setTab(\'hoan\')">↩ Phiếu hoàn học phí</button><button onclick="setTab(\'bldon\')">⏸ Báo bảo lưu</button><button onclick="setTab(\'nldon\')">⛔ Báo nghỉ luôn</button><button onclick="setTab(\'chdon\')">➕ Cộng hạn hỗ trợ</button></div>' +
+  return '<div class="btns" style="margin-top:0"><button class="pri" onclick="setTab(\'muado\')">+ Phiếu mua đồ (không kèm học phí)</button><button onclick="setTab(\'hoan\')">↩ Phiếu hoàn học phí</button><button onclick="setTab(\'bldon\')">⏸ Báo bảo lưu</button><button onclick="setTab(\'nldon\')">⛔ Báo nghỉ luôn</button><button onclick="setTab(\'chdon\')">➕ Cộng hạn hỗ trợ</button><button onclick="setTab(\'dldon\')">🔁 Đổi lịch học</button></div>' +
     '<div class="sub" style="margin:4px 2px 10px">Khách chỉ mua áo dài tay, đồng phục, bóng, giày, tất, túi rút... mà không đăng kí học thì lập phiếu ở đây.</div>' +
     '<h3 style="margin-top:0">Kho phiếu thu</h3>' + locBar() +
     '<input id="pq" value="' + esc(st.pq || '') + '" oninput="onpq(this.value)" placeholder="Tìm theo tên bé, SĐT hoặc số phiếu" autocomplete="off">' +
@@ -5518,6 +5825,150 @@ function nlchLuu(k) {
     if (!r.ok) { e.innerHTML = [].concat(r.loi).map(function (m) { return '<div class="err">' + esc(m) + '</div>'; }).join(''); return; }
     s.be = null; $('#nc_chon').innerHTML = '<div class="ok">' + esc(r.thongBao) + '</div>'; bao(NLCH[k].xong, 2); nlchTai(k);
   }).catch(function (er) { e.innerHTML = '<div class="err">' + esc(er.message) + ' Phiếu chưa lập, bấm lại.</div>'; });
+}
+
+// ---------- DOI LICH HOC (07/12/2026): muc 1 doi thu/ca ghi thang 2.26; muc 2 lap phieu cho HCNS ----------
+var DL_KIEU = [
+  ['thu', 'Đổi thứ / ca', 'Giữ nguyên gói, số buổi và hạn. Ghi ngay, không chờ HCNS.'],
+  ['tam', 'Học tạm 1 buổi/tuần', 'Có ngày quay lại. Chờ HCNS xác nhận.'],
+  ['han1', 'Chuyển hẳn 1 buổi/tuần', 'App tính lại hạn. Chờ HCNS xác nhận.'],
+  ['han', 'Đổi hạn', 'Có thể kèm đổi lịch (vd quay về 2 buổi). Chờ HCNS xác nhận.']
+];
+var DL_THU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+function dlS() { return st.dl = st.dl || {}; }
+function dlTai() {
+  if (!st.me) return;
+  var s = dlS();
+  if (s.brand !== st.brand) { s = st.dl = { brand: st.brand }; if ($('#dl_chon')) $('#dl_chon').innerHTML = ''; }
+  call({ act: 'doiLichDsDon' }).then(function (r) { s.ds = r.ds || []; s.loi = ''; if ($('#dl_ds')) $('#dl_ds').innerHTML = dlDsHtml(); })
+    .catch(function (e) { s.loi = e.message; if ($('#dl_ds')) $('#dl_ds').innerHTML = dlDsHtml(); });
+}
+function dlDsHtml() {
+  var s = dlS();
+  if (s.loi) return '<div class="err">' + esc(s.loi) + '</div>';
+  if (!s.ds) return '<div class="spin">Đang tải phiếu...</div>';
+  if (!s.ds.length) return '<div class="empty">Chưa có phiếu đổi lịch nào</div>';
+  return s.ds.map(function (x) {
+    var cho = Core.N(x.tt) === Core.N(Core.PH2_CHO), ok = Core.N(x.tt) === Core.N(Core.PH2_OK);
+    var lich = x.lichMoi ? 'Lịch: ' + esc(x.lichCu) + ' → <b>' + esc(x.lichMoi) + '</b>' + (x.tu ? ' · từ ' + esc(ngNgan(x.tu)) : '') + (x.den ? ' đến ' + esc(ngNgan(x.den)) : '') : 'Lịch giữ nguyên';
+    return '<div class="card"><div class="t"><span class="n">' + esc(x.ten) + '</span><span class="tag ' + (ok ? 'grn' : cho ? 'org' : 'red') + '">' + esc(x.tt) + '</span></div>' +
+      '<div class="sub">' + esc(x.so) + ' · ' + esc(x.loai) + (x.coSo ? ' · ' + esc(x.coSo) : '') + '</div>' +
+      '<div class="sub">' + lich + '</div>' +
+      '<div class="sub">Hạn ' + esc(ngNgan(x.hanCu)) + (x.hanMoi !== x.hanCu ? ' → <b>' + esc(ngNgan(x.hanMoi)) + '</b>' : ' (giữ nguyên)') + ' · ' + esc(x.lyDo) + '</div>' +
+      (cho ? '<div class="sub">Chờ HCNS xác nhận. Chưa đổi gì ở danh sách học viên.</div>' : '') +
+      (x.st ? '<div class="sub">Lịch: ' + esc(x.st) + '</div>' : '') +
+      (x.kq ? '<div class="note">' + esc(ngNgan(x.kq)) + '</div>' : '') + '</div>';
+  }).join('');
+}
+function dlView() {
+  return '<div class="btns" style="margin-top:0"><button onclick="setTab(\'phieu\')">‹ Phiếu thu</button></div><h3 style="margin-top:6px">Đổi lịch học</h3>' +
+    '<div class="sub">Chỉ đổi thứ hoặc ca (giữ nguyên số buổi và hạn): app ghi ngay vào danh sách học viên. Chuyển còn 1 buổi/tuần hoặc đổi hạn: lập phiếu, <b>HCNS xác nhận</b> thì mới ghi. Bé kèm riêng đổi ở lịch kèm riêng.</div>' +
+    '<label>Tìm bé đang học (tên, SĐT hoặc mã HV) *</label><input id="dl_q" placeholder="tên bé, SĐT hoặc mã HV" autocomplete="off" oninput="dlTim(this.value)"><div id="dl_goi"></div>' +
+    '<div id="dl_chon">' + dlChonHtml() + '</div>' +
+    '<h3>Phiếu đã lập</h3><div id="dl_ds">' + dlDsHtml() + '</div>';
+}
+var dlT, dlSeq = 0;
+function dlTim(v) {
+  clearTimeout(dlT); var t = (v || '').trim(), so = t.replace(/[\s.]/g, '');
+  if (!(/^\d{4,}$/.test(so) || /^[A-Za-z]{1,4}-?\d{2,}$/.test(t) || t.replace(/\s/g, '').length >= 3)) { $('#dl_goi').innerHTML = ''; return; }
+  var lan = ++dlSeq, q = t;
+  dlT = setTimeout(function () {
+    call({ act: 'timHV', q: q }).then(function (r) {
+      if (lan !== dlSeq) return;
+      var l = (r || []).filter(function (x) { return /^ĐANG HỌC/.test(Core.NC(x.tt)) && !Core.laKemRieng(x); }); dlS().kq = l;
+      $('#dl_goi').innerHTML = l.length ? '<div class="goiy">' + l.map(function (x, i) { return '<div onclick="dlChonBe(' + i + ')"><b>' + esc(x.ten) + '</b> <span class="sub">' + esc([x.ma, x.sdt, x.coSo, x.khoa].filter(Boolean).join(' · ')) + '</span></div>'; }).join('') + '</div>' : '<div class="sub">Không thấy bé ĐANG HỌC nào khớp. Bé kèm riêng, bảo lưu hoặc đã nghỉ thì không đổi lịch ở đây.</div>';
+    }).catch(function (e) { $('#dl_goi').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }, 400);
+}
+function dlVe() { if ($('#dl_chon')) $('#dl_chon').innerHTML = dlChonHtml(); }
+function dlChonBe(i) {
+  var s = dlS(), x = s.kq[i]; if (!x) return;
+  s.be = x; s.info = null; s.loiBe = ''; s.kieu = ''; s.chon = {}; s.f = {}; $('#dl_goi').innerHTML = ''; $('#dl_q').value = ''; dlVe(); dlXemBe();
+}
+function dlXemBe() {
+  var s = dlS(), x = s.be;
+  call({ act: 'doiLichXem', f: { ten: x.ten, sdt: x.sdt, ma: x.ma || '', coSo: x.coSo } }).then(function (r) {
+    if (s.be !== x) return;
+    if (!r.ok) s.loiBe = [].concat(r.loi).join(' '); else s.info = r;
+    dlVe();
+  }).catch(function (e) { if (s.be !== x) return; s.loiBe = e.message; dlVe(); });
+}
+function dlBo() { var s = dlS(); s.be = null; s.info = null; s.loiBe = ''; if ($('#dl_chon')) $('#dl_chon').innerHTML = ''; }
+function dlKieu(k) {
+  var s = dlS(); dlGiu(); s.kieu = k; s.chon = {}; s.xem = null;
+  if (k === 'thu') (s.info.lich || []).forEach(function (v, i) { var ca = Core.dlCa(v); if (ca) s.chon[i] = ca; });
+  dlVe();
+}
+function dlCaChon(t, ca) {
+  var s = dlS(); dlGiu();
+  if (s.chon[t] === ca) delete s.chon[t];
+  else { if (s.kieu === 'tam' || s.kieu === 'han1') s.chon = {}; s.chon[t] = ca; }
+  dlVe();
+}
+function dlGiu() { var s = dlS(); s.f = s.f || {}; ['tu', 'den', 'hanMoi', 'lyDo'].forEach(function (k) { var e = $('#dl_f_' + k); if (e) s.f[k] = e.value; }); }
+function dlSua() { var e = $('#dl_xem'); if (e && e.innerHTML) e.innerHTML = ''; var n = $('#dl_nut'); if (n) n.className = 'pri'; } // sua o thi bo ban xem lai cu
+function dlLuoi() {
+  var s = dlS(), x = s.info, theo = {};
+  (x.dsCa || []).forEach(function (p) { (theo[p.t] = theo[p.t] || []).push(p.ca); });
+  return Object.keys(theo).sort().map(function (t) {
+    return '<div style="display:flex;align-items:center;gap:6px;margin:5px 0;flex-wrap:wrap"><span style="width:70px;font-size:14px;flex:none">' + DL_THU[t] + '</span>' + theo[t].map(function (ca) {
+      var on = s.chon[t] === ca;
+      return '<button type="button" aria-pressed="' + on + '" onclick="dlCaChon(' + t + ',\'' + ca + '\')" style="min-width:56px;padding:8px 10px;border-radius:9px;font-size:14px;font-weight:600;border:2px solid ' + (on ? 'var(--dlm)' : '#cfd6e2') + ';background:' + (on ? 'var(--dlm)' : '#fff') + ';color:' + (on ? '#fff' : '#334') + '">' + ca.replace('CA', 'Ca') + '</button>';
+    }).join('') + '</div>';
+  }).join('');
+}
+function dlNgayO(id, nhan, goi) {
+  var s = dlS();
+  return '<label>' + nhan + '</label><input id="dl_f_' + id + '" class="ngay" inputmode="numeric" placeholder="' + (goi || 'dd/mm/yy') + '" maxlength="10" autocomplete="off" value="' + esc((s.f || {})[id] || '') + '" oninput="dlSua()">';
+}
+function dlChonHtml() {
+  var s = dlS(), x = s.be; if (!x) return '';
+  var h = '<div class="card" style="--dlm:' + (st.brand === '4Y' ? '#13803d' : '#13803d') + '"><div class="t"><span class="n">' + esc(x.ten) + '</span><span class="tag grn">' + esc(x.tt) + '</span></div><div class="sub">' + [x.ma, x.coSo, x.lop, (s.info && s.info.khoa) || x.khoa].filter(Boolean).map(esc).join(' · ') + '</div>';
+  if (s.loiBe) return h + '<div class="err">' + esc(s.loiBe) + '</div><div class="btns"><button onclick="dlBo()">Bỏ chọn</button></div></div>';
+  var i = s.info; if (!i) return h + '<div class="spin">Đang đọc lịch của bé...</div></div>';
+  h += '<div class="note">Đang học: <b>' + esc(i.lichText) + '</b><br>Hạn ' + esc(ngNgan(i.han || 'chưa có')) + (i.con != null ? ' · còn ' + i.con + ' buổi' : '') + '</div>' +
+    '<label>Bé cần đổi gì? *</label>' + DL_KIEU.map(function (k) { return '<label class="kn' + (s.kieu === k[0] ? ' on' : '') + '"><input type="radio" name="dl_k" ' + (s.kieu === k[0] ? 'checked' : '') + ' onclick="dlKieu(\'' + k[0] + '\')"><b>' + k[1] + '</b><div class="sub">' + k[2] + '</div></label>'; }).join('');
+  if (!s.kieu) return h + '<div class="btns"><button onclick="dlBo()">Bỏ chọn</button></div></div>';
+  var can = i.lich.filter(function (v) { return String(v).trim(); }).length || i.buoiTuan;
+  h += '<label>' + (s.kieu === 'thu' ? 'Lịch mới (chọn đủ ' + (can || '?') + ' buổi/tuần) *' : s.kieu === 'han' ? 'Lịch mới (bỏ qua nếu chỉ đổi hạn)' : 'Buổi bé học (chọn 1 ca) *') + '</label>' + dlLuoi();
+  if (s.kieu === 'tam') h += dlNgayO('tu', 'Bắt đầu học 1 buổi từ ngày *') + dlNgayO('den', 'Ngày quay lại lịch cũ *');
+  if (s.kieu === 'han1') h += dlNgayO('tu', 'Chuyển từ ngày *');
+  if (s.kieu === 'han') h += dlNgayO('hanMoi', 'Hạn mới *', 'vd 08/03/27') + dlNgayO('tu', 'Lịch mới bắt đầu từ ngày (nếu đổi lịch)', 'để trống = hôm nay');
+  h += '<label>' + (s.kieu === 'thu' ? 'Phụ huynh nói gì (không bắt buộc)' : 'Lý do *') + '</label><textarea id="dl_f_lyDo" rows="2" style="width:100%;box-sizing:border-box" placeholder="vd Con trùng lịch học thêm thứ 3" oninput="dlSua()">' + esc((s.f || {}).lyDo || '') + '</textarea>';
+  return h + '<div id="dl_e"></div><div id="dl_xem"></div><div class="btns"><button class="pri" id="dl_nut" onclick="dlXemLai()">' +(s.kieu === 'thu' ? 'Xem lại trước khi đổi' : 'Tính hạn, xem lại') + '</button><button onclick="dlBo()">Bỏ chọn</button></div></div>';
+}
+function dlF() {
+  var s = dlS(), x = s.be; dlGiu();
+  var f = { ten: x.ten, sdt: x.sdt, ma: x.ma || '', coSo: x.coSo, lyDo: (s.f.lyDo || '').trim() };
+  f.lich = Object.keys(s.chon).sort().map(function (t) { return { t: +t, ca: s.chon[t] }; });
+  var g = function (k) { var v = String(s.f[k] || '').trim(); return v ? dmy(v) : ''; };
+  if (s.kieu !== 'thu') { f.loai = s.kieu === 'tam' ? Core.DL_TAM : s.kieu === 'han1' ? Core.DL_HAN : Core.DL_DOIHAN; f.tu = g('tu'); f.den = s.kieu === 'tam' ? g('den') : ''; f.hanMoi = s.kieu === 'han' ? g('hanMoi') : ''; }
+  return f;
+}
+function dlLoiHtml(r) { return [].concat(r.loi).map(function (m) { return '<div class="err">' + esc(ngNgan(m)) + '</div>'; }).join(''); }
+function dlXemLai() {
+  var s = dlS(), e = $('#dl_e'), f = dlF(), kieu = s.kieu; e.innerHTML = '<div class="spin">Đang kiểm tra...</div>'; $('#dl_xem').innerHTML = '';
+  call({ act: kieu === 'thu' ? 'doiLichThu' : 'doiLichTinh', f: f }).then(function (r) {
+    if (s.kieu !== kieu || !$('#dl_xem')) return;
+    if (!r.ok) { e.innerHTML = dlLoiHtml(r); return; }
+    e.innerHTML = ''; s.xem = f;
+    var h = '<div class="note" style="border-left:4px solid var(--dlm)"><b>Xem lại</b><br>';
+    if (r.lichMoi) h += 'Lịch cũ: ' + esc(r.lichCu) + '<br>Lịch mới: <b>' + esc(r.lichMoi) + '</b>' + (r.tu ? '<br>Từ ' + esc(ngNgan(r.tu)) : '') + (r.den ? ', quay lại lịch cũ ' + esc(ngNgan(r.den)) : '') + '<br>';
+    else h += 'Lịch giữ nguyên: ' + esc(r.lichCu) + '<br>';
+    if (kieu === 'thu') h += 'Gói học và hạn giữ nguyên. Bấm đổi là ghi ngay vào danh sách học viên.</div>';
+    else h += 'Hạn cũ ' + esc(ngNgan(r.hanCu)) + ' → hạn mới <b>' + esc(ngNgan(r.hanMoi)) + '</b><br><span class="sub">' + esc(ngNgan(r.cachTinh)) + '</span></div>' + (r.canhBao || []).map(function (m) { return '<div class="err">' + esc(ngNgan(m)) + '</div>'; }).join('');
+    h += '<div class="btns"><button class="pri" id="dl_chot" onclick="dlChot()">' + (kieu === 'thu' ? 'Đổi lịch ngay' : 'Lập phiếu, chờ HCNS xác nhận') + '</button></div>';
+    $('#dl_xem').innerHTML = h;
+    var n = $('#dl_nut'); if (n) n.className = ''; // chi de 1 nut xanh: nut chot
+  }).catch(function (er) { e.innerHTML = '<div class="err">' + esc(er.message) + '</div>'; });
+}
+function dlChot() {
+  var s = dlS(), e = $('#dl_e'), thu = s.kieu === 'thu', nut = $('#dl_chot'); if (!s.xem || !nut || nut.disabled) return;
+  nut.disabled = true; e.innerHTML = '<div class="spin">Đang lưu...</div>';
+  call(thu ? { act: 'doiLichThu', f: s.xem, xacNhan: true } : { act: 'doiLichDon', f: s.xem }).then(function (r) {
+    if (!r.ok) { e.innerHTML = dlLoiHtml(r); nut.disabled = false; return; }
+    s.be = null; s.info = null; $('#dl_chon').innerHTML = '<div class="ok">' + esc(ngNgan(r.thongBao)) + '</div>'; bao(thu ? (r.thu ? 'Chế độ thử' : 'Đã đổi lịch') : 'Đã lập phiếu đổi lịch', 2); dlTai();
+  }).catch(function (er) { e.innerHTML = '<div class="err">' + esc(er.message) + (thu ? ' Chưa chắc đã đổi, bấm Bỏ chọn rồi tìm lại bé để xem lịch.' : ' Phiếu chưa lập, bấm lại.') + '</div>'; nut.disabled = false; });
 }
 
 // ---------- PHIEU HOAN HOC PHI (12/11/2026 chi Hoa chot luong, BAN NHAP) ----------
