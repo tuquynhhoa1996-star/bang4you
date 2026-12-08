@@ -4290,7 +4290,8 @@ function call(p) {
   p.token = localStorage.getItem('appsale_token') || ''; p.brand = p.brand || st.brand; if (st.loc && !p.loc) p.loc = st.loc;
   if (DEMO) return demoCall(p);
   var gui = function (lan) { return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) })
-    .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) { if (lan < 3 && /Có người đang lưu/.test(j.loi)) return new Promise(function (ok) { setTimeout(ok, 4000 + lan * 3000); }).then(function () { return gui(lan + 1); }); // 08/12/2026: may chu ban thi tu luu lai (loi nay bao truoc khi ghi)
+    .then(function (r) { return r.text(); }).then(function (tx) { var j; try { j = JSON.parse(tx); } catch (e) { if (lan < 3 && /^App sale/.test(tx)) return new Promise(function (ok) { setTimeout(ok, 3000 + lan * 3000); }).then(function () { return gui(lan + 1); }); throw new Error('Máy chủ Google trả lỗi, chưa lưu. Tải lại trang rồi lưu lại.'); } // 08/12/2026: Google tra trang doGet (doPost chua chay, chua ghi) thi tu gui lai
+      if (!j.ok) { if (lan < 3 && /Có người đang lưu/.test(j.loi)) return new Promise(function (ok) { setTimeout(ok, 4000 + lan * 3000); }).then(function () { return gui(lan + 1); }); // 08/12/2026: may chu ban thi tu luu lai (loi nay bao truoc khi ghi)
       if (/hết hạn/.test(j.loi)) { localStorage.removeItem('appsale_token'); } throw new Error(j.loi); } return j.data; }); };
   return gui(0);
 }
