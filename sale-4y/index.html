@@ -4230,6 +4230,7 @@ function demoCall(p) {
         if (p.act === 'tuyChon') { var o = Core.options(b, d.misc, d.data); if (!u.leader) o.sale = [u.saleName]; o.tt = DEMO_TT; o.nguoiLap = [{ ten: 'Bùi Thị Lệ Quyên', pb: 'BR' }, { ten: 'Phan Thị Thanh Hiền', pb: 'BR' }, { ten: 'Trần Thị Minh Phương', pb: 'BĐ' }]; o.giai = Core.giaiGoiY(b, d.sk, o.coSo); o.giai.payMethod = o.payMethod; return ok(o); }
         if ((p.act === 'capNhatTaiTuc' || p.act === 'capNhat') && p.baoPhi && p.dk) d.bp.forEach(function (r) { if (r.so === p.baoPhi && r.tt === 'Chờ chuyển') r.tt = 'Đã thu'; });
         if (p.act === 'capNhatTaiTuc') { var pt = Core.planTaiTuc(b, d.reten, u, Number(p.row), p.exp, p.ch, DEMO_TT, today, p.dk); if (!pt.ok) return ok({ ok: false, loi: pt.errors }); d.reten = Core.apply(d.reten, pt); var sr2 = p.dk ? Core.dkNguon(b, 'reten', d.reten, Number(p.row)) : null, tn2 = { soTien: p.ch.soTien, ngayTien: p.ch.ngayTien, hinhThucTien: p.ch.hinhThucTien }, ph2 = p.dk ? demoKho(b, Core.phieuThu(b, sr2, tn2, p.dk, '', u, today), sr2, tn2, p.dk, 'demo') : null; return ok({ ok: true, log: pt.log, phieu: ph2, thongBao: 'DEMO: đã lưu thử trong bộ nhớ trình duyệt.' }); }
+        if (p.act === 'suaHV') return ok({ ok: true, soO: 0, ten: (p.f && p.f.tenMoi) || '', sdt: (p.f && p.f.sdtMoi) || '', thongBao: 'DEMO: chưa ghi gì vào file thật.' });
         if (p.act === 'baoLuu') return ok({ ds: Core.baoLuuDs(b, d.hv, u, d.bl || [], today), ngay: today });
         if (p.act === 'baoLuuGhi') { var pl = Core.planBaoLuuGhi(b, d.hv, u, { key: p.key, ngay: p.ngay, note: p.note }, today); if (!pl.ok) return ok({ ok: false, loi: pl.errors }); (d.bl = d.bl || []).push({ key: pl.key, ngay: pl.ngay, nguoi: st.me.ten, note: pl.note, ts: String(Date.now()) }); return ok({ ok: true, be: Core.baoLuuDs(b, d.hv, u, d.bl, today).filter(function (x) { return x.key === pl.key; })[0] || null }); }
         if (p.act === 'baoLuuDon') { var kb = Core.kiemBaoLuuDon(b, d.hv, p.f, u, today); if (!kb.ok) return ok({ ok: false, loi: kb.errors }); d.bld = d.bld || []; var sob = 'BL-DEMO-' + (d.bld.length + 1); d.bld.push({ so: sob, ten: kb.src.ten, ngay: kb.ngay, lyDo: kb.lyDo, note: kb.note, tt: Core.BL_DON_CHO, kq: '', ngayLap: today, coSo: kb.src.coSo, sale: u.saleName }); return ok({ ok: true, so: sob, phieu: { so: sob }, thongBao: 'DEMO: đã lập phiếu ' + sob + ', chờ HCNS xác nhận. Chưa đổi gì ở danh sách học viên.' }); }
@@ -4409,7 +4410,7 @@ function card(x, kind) {
   var tag = '<span class="tag ' + (kind === 'tt' && (x.conLai < 0 || x.hetBuoi) ? 'red' : kind === 'hn' ? 'grn' : '') + '">' + esc(x.lyDo) + '</span>';
   var sub = [x.sdt, x.coSo, x.sale ? 'Sale: ' + x.sale : 'Chưa có sale'].filter(Boolean).join(' · ');
   var extra = kind === 'tt' ? '<div class="sub">' + esc(x.khoa) + ' · ' + (x.han ? 'hạn ' + esc(x.han) : 'chưa có hạn') + '</div>' + ([x.lienHe, x.chot].filter(Boolean).length || x.ngayGoi ? '<div class="sub">' + esc([x.ngayGoi ? 'Gọi gần nhất ' + x.ngayGoi : 'Chưa gọi', x.lienHe, x.chot].filter(Boolean).join(' · ')) + '</div>' : '') + (x.note ? '<div class="note">' + esc(String(x.note).split('\n').slice(-2).join('\n')) + '</div>' : '') : (x.ngayHocThu && x.ngayHocThu.length ? '<div class="sub">Học thử: ' + esc(x.ngayHocThu.join(', ')) + (x.hocThu ? ' · ' + esc(x.hocThu) : '') + '</div>' : '');
-  var b = '<div class="btns">' + contact(x) + (kind === 'k' ? '<button onclick="giaiTu(' + x.row + ')">Đăng ký giải</button>' : '') + (kind !== 'tt' ? '<button class="pri" onclick="openUpd(' + x.row + ',\'hn\')">Cập nhật</button>' : '<button class="pri" onclick="openTT(' + x.row + ')">Cập nhật</button>') + (kind === 'tt' ? '<button onclick="lichHocTim(this)" data-t="' + esc(x.ten) + '" data-s="' + esc(x.sdt) + '">Lịch học gửi PH</button>' : '') + '</div>';
+  var b = '<div class="btns">' + contact(x) + (kind === 'k' ? '<button onclick="giaiTu(' + x.row + ')">Đăng ký giải</button>' : '') + (kind !== 'tt' ? '<button class="pri" onclick="openUpd(' + x.row + ',\'hn\')">Cập nhật</button>' : '<button class="pri" onclick="openTT(' + x.row + ')">Cập nhật</button>') + suaHVBtn(x) + (kind === 'tt' ? '<button onclick="lichHocTim(this)" data-t="' + esc(x.ten) + '" data-s="' + esc(x.sdt) + '">Lịch học gửi PH</button>' : '') + '</div>';
   return '<div class="card"><div class="t"><div class="n">' + esc(x.ten || '(chưa có tên bé)') + dBadge(x) + '</div></div>' + tag + (st.hoanDa && Core.coDaHoan(x, st.hoanDa) ? ' <span class="tag red">Đã hoàn học phí</span>' : '') + qlHtml(x) + '<div class="sub">' + esc(sub) + '</div>' + extra + (x.note && kind !== 'tt' ? '<div class="note">' + esc(x.note) + '</div>' : '') + b + '</div>';
 }
 // 12/11/2026 chi Hoa (Minh Phuong, Co Nga): be BAO LUU o Hom nay, nut Ghi cham soc noi them NOTE (dd/mm: noi dung) + ghi NGAY GOI CHAM SOC vao 3.26
@@ -4418,7 +4419,49 @@ function cardBL(x) {
   return '<div class="card"><div class="t"><div class="n">' + esc(x.ten || '(chưa có tên bé)') + '</div></div><span class="tag' + (x.gapCham == null || x.gapCham >= 14 ? ' red' : '') + '">' + esc(x.lyDo) + '</span><div class="sub">' + esc(sub) + '</div>' +
     '<div class="sub">' + esc(x.khoa) + ' · ' + (x.han ? 'hạn ' + esc(x.han) : 'chưa có hạn') + '</div>' +
     (x.note ? '<div class="note">' + esc(String(x.note).split('\n').slice(-2).join('\n')) + '</div>' : '') +
-    '<div class="btns">' + contact(x) + '<button onclick="openTT(' + x.row + ')">Cập nhật</button><button class="pri" onclick="openCS(' + x.row + ')">Ghi chăm sóc</button></div></div>';
+    '<div class="btns">' + contact(x) + '<button onclick="openTT(' + x.row + ')">Cập nhật</button>' + suaHVBtn(x) + '<button class="pri" onclick="openCS(' + x.row + ')">Ghi chăm sóc</button></div></div>';
+}
+// ---------- SUA TEN + SDT HOC VIEN (09/12/2026, chi Hoa duyet, ca Minh Phuong): sale sua ten/SDT be, bat buoc ly do, app ghi LICH SU SUA ----------
+function suaHVBtn(x) { return '<button onclick="suaHVMo(this)" data-t="' + esc(x.ten || '') + '" data-s="' + esc(x.sdt || '') + '" data-m="' + esc(x.ma || '') + '">Sửa tên/SĐT</button>'; }
+function suaHVMo(el, giu) {
+  var ten = el.getAttribute('data-t') || '', sdt = el.getAttribute('data-s') || '', ma = el.getAttribute('data-m') || '';
+  var ps = (Core.phones ? Core.phones(sdt) : []).map(function (p) { return p.sdt; });
+  closeUpd();
+  var ov = document.createElement('div'); ov.className = 'sheet'; ov.id = 'ov';
+  var chonCu = ps.length > 1 ? '<label>Số cần đổi (ô SĐT đang có nhiều số)</label><select id="sh_cu">' + ps.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select>'
+    : '<input type="hidden" id="sh_cu" value="' + esc(ps[0] || '') + '">';
+  ov.innerHTML = '<div><h3 style="margin-top:0">Sửa tên / SĐT bé</h3>' +
+    '<div class="sub">Hiện tại: <b>' + esc(ten) + '</b> · ' + esc(sdt || 'chưa có SĐT') + (ma ? ' · ' + esc(ma) : '') + '</div>' +
+    '<div class="sub">App đổi cùng lúc ở mọi file có bé này (1.26, 3.26, danh sách đăng kí, 2.26). SĐT là khoá đăng nhập app phụ huynh: đổi SĐT thì phụ huynh đăng nhập bằng số mới.</div>' +
+    '<label>Tên bé *</label><input id="sh_ten" value="' + esc(ten) + '" autocomplete="off">' + chonCu +
+    '<label>SĐT mới * (1 số, 10 chữ số)</label><input id="sh_sdt" inputmode="tel" value="' + esc(ps[0] || '') + '" autocomplete="off">' +
+    '<label>Lý do sửa * (vd phụ huynh đổi số, nhập sai số)</label><input id="sh_ly" autocomplete="off">' +
+    '<div id="sh_e"></div><div class="btns"><button onclick="closeUpd()">Đóng</button><button class="pri" id="sh_ok" onclick="suaHVLuu(false)">Lưu</button></div></div>';
+  ov._f = { tenCu: ten, sdtCu: ps.length ? ps[0] : '', ma: ma };
+  document.body.appendChild(ov);
+}
+function suaHVLuu(xacNhan) {
+  var ov = $('#ov'); if (!ov || !ov._f) return;
+  var f0 = ov._f, cu = $('#sh_cu'), f = { tenCu: f0.tenCu, sdtCu: cu ? cu.value : f0.sdtCu, ma: f0.ma, tenMoi: ($('#sh_ten').value || '').trim(), sdtMoi: ($('#sh_sdt').value || '').trim(), lyDo: ($('#sh_ly').value || '').trim(), xacNhan: !!xacNhan };
+  var e = $('#sh_e'), bt = $('#sh_ok');
+  if (!f.tenMoi) { e.innerHTML = '<div class="err">Tên bé không được để trống.</div>'; return; }
+  if (!f.sdtMoi) { e.innerHTML = '<div class="err">SĐT không được để trống.</div>'; return; }
+  if (f.lyDo.length < 3) { e.innerHTML = '<div class="err">Ghi lý do sửa (ít nhất 3 chữ).</div>'; return; }
+  e.innerHTML = '<div class="spin">Đang sửa ở các file, khoảng 1 phút, đừng đóng app...</div>'; if (bt) bt.disabled = true; dangLuu++;
+  call({ act: 'suaHV', f: f }).then(function (r) {
+    dangLuu--;
+    if (r && r.ok) {
+      closeUpd();
+      bao('Đã sửa ' + (r.ten || f.tenMoi) + ' · ' + (r.sdt || f.sdtMoi) + ' (' + (r.soO || 0) + ' ô). ' + (r.boQua && r.boQua.length ? 'Có ' + r.boQua.length + ' ô chưa sửa được, xem lịch sử.' : ''), 0);
+      setTimeout(function () { bao(); }, 7000); refresh(); return;
+    }
+    if (bt) bt.disabled = false;
+    if (r && r.canXacNhan) {
+      e.innerHTML = '<div class="err"><b>Cảnh báo:</b> ' + (r.canhBao || []).map(esc).join('<br>') + '<div class="btns" style="margin-top:6px"><button onclick="suaHVLuu(true)" class="pri">Vẫn sửa</button></div></div>'; return;
+    }
+    var loi = (r && r.loi) || ['Không sửa được'];
+    e.innerHTML = (Array.isArray(loi) ? loi : [loi]).map(function (x) { return '<div class="err">' + esc(x) + '</div>'; }).join('');
+  }).catch(function (er) { dangLuu--; if (bt) bt.disabled = false; e.innerHTML = '<div class="err">' + esc(er.message) + '</div>'; });
 }
 function openCS(n) {
   var x = ttTim(n); if (!x) return;
@@ -4644,7 +4687,7 @@ function hvCard(x) {
     '<div class="sub"><b style="color:' + (dang ? '#15803d' : '#64748b') + '">' + esc(x.tt) + '</b>' + (x.khoa ? ' · ' + esc(x.khoa) : '') + (x.han ? ' · Hạn ' + esc(ngNgan(x.han)) : '') + '</div>' +
     (dang ? '<div class="sub" style="color:#b45309">Bé đang học nhưng chưa có dòng ở file 3.26 nên app chưa thu tái kí được. Báo HCNS thêm bé vào 3.26.</div>'
       : '<div class="btns"><button onclick="hvSangData(' + i + ')">Thêm vào Data mới để chăm</button></div>') +
-    (x.con != null ? '<div class="btns"><button class="pri" onclick="lichHocMo(st.kqHV[' + i + '])">Lịch học gửi PH</button></div>' : '') + '</div>';
+    '<div class="btns">' + suaHVBtn(x) + (x.con != null ? '<button class="pri" onclick="lichHocMo(st.kqHV[' + i + '])">Lịch học gửi PH</button>' : '') + '</div></div>';
 }
 function hvSangData(i) {
   var x = (st.kqHV || [])[i]; if (!x) return; setTab('data');
