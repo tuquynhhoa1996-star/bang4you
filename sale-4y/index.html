@@ -4410,7 +4410,7 @@ function card(x, kind) {
   var tag = '<span class="tag ' + (kind === 'tt' && (x.conLai < 0 || x.hetBuoi) ? 'red' : kind === 'hn' ? 'grn' : '') + '">' + esc(x.lyDo) + '</span>';
   var sub = [x.sdt, x.coSo, x.sale ? 'Sale: ' + x.sale : 'Chưa có sale'].filter(Boolean).join(' · ');
   var extra = kind === 'tt' ? '<div class="sub">' + esc(x.khoa) + ' · ' + (x.han ? 'hạn ' + esc(x.han) : 'chưa có hạn') + '</div>' + ([x.lienHe, x.chot].filter(Boolean).length || x.ngayGoi ? '<div class="sub">' + esc([x.ngayGoi ? 'Gọi gần nhất ' + x.ngayGoi : 'Chưa gọi', x.lienHe, x.chot].filter(Boolean).join(' · ')) + '</div>' : '') + (x.note ? '<div class="note">' + esc(String(x.note).split('\n').slice(-2).join('\n')) + '</div>' : '') : (x.ngayHocThu && x.ngayHocThu.length ? '<div class="sub">Học thử: ' + esc(x.ngayHocThu.join(', ')) + (x.hocThu ? ' · ' + esc(x.hocThu) : '') + '</div>' : '');
-  var b = '<div class="btns">' + contact(x) + (kind === 'k' ? '<button onclick="giaiTu(' + x.row + ')">Đăng ký giải</button>' : '') + (kind !== 'tt' ? '<button class="pri" onclick="openUpd(' + x.row + ',\'hn\')">Cập nhật</button>' : '<button class="pri" onclick="openTT(' + x.row + ')">Cập nhật</button>') + suaHVBtn(x) + (kind === 'tt' ? '<button onclick="lichHocTim(this)" data-t="' + esc(x.ten) + '" data-s="' + esc(x.sdt) + '">Lịch học gửi PH</button>' : '') + '</div>';
+  var b = '<div class="btns">' + contact(x) + (kind === 'k' ? '<button onclick="giaiTu(' + x.row + ')">Đăng ký giải</button>' : '') + (kind !== 'tt' ? '<button class="pri" onclick="openUpd(' + x.row + ',\'hn\')">Cập nhật</button>' : '<button class="pri" onclick="openTT(' + x.row + ')">Cập nhật</button>') + suaHVBtn(x) + ((kind === 'tt' || (kind === 'k' && !x.khac && /^đã thành công/i.test(Core.N(x.chot || '')))) ? '<button onclick="lichHocTim(this)" data-t="' + esc(x.ten) + '" data-s="' + esc(x.sdt) + '">Lịch học gửi PH</button>' : '') + '</div>';
   return '<div class="card"><div class="t"><div class="n">' + esc(x.ten || '(chưa có tên bé)') + dBadge(x) + '</div></div>' + tag + (st.hoanDa && Core.coDaHoan(x, st.hoanDa) ? ' <span class="tag red">Đã hoàn học phí</span>' : '') + qlHtml(x) + '<div class="sub">' + esc(sub) + '</div>' + extra + (x.note && kind !== 'tt' ? '<div class="note">' + esc(x.note) + '</div>' : '') + b + '</div>';
 }
 // 12/11/2026 chi Hoa (Minh Phuong, Co Nga): be BAO LUU o Hom nay, nut Ghi cham soc noi them NOTE (dd/mm: noi dung) + ghi NGAY GOI CHAM SOC vao 3.26
@@ -5513,15 +5513,16 @@ function veLichHoc(L, brand, R, done) {
   };
   if (LOGOS[brand]) img.src = 'data:image/png;base64,' + LOGOS[brand]; else img.onload();
 }
-function lichHocTim(el) { // tu the 3.26 / ket qua tim: tim lai be trong 2.26 theo ten + SDT roi mo lich
-  var ten = el.getAttribute('data-t') || '', sdt = (el.getAttribute('data-s') || '').replace(/\D/g, ''), q = sdt.length >= 6 ? sdt : ten;
-  bao('Đang tìm lịch học của bé...');
-  call({ act: 'timHV', q: q }).then(function (r) {
-    bao(); r = r || [];
-    var ok = r.filter(function (x) { return Core.NC(x.ten) === Core.NC(ten) && Core.hvDangHoc(x); })[0] || r.filter(function (x) { return Core.NC(x.ten) === Core.NC(ten); })[0] || r[0];
-    if (!ok) { alert('Chưa thấy bé này trong file 2.26 nên chưa lập được lịch học.'); return; }
-    lichHocMo(ok);
-  }).catch(function (e) { bao(); alert('Chưa mở được lịch học: ' + e.message); });
+function lichHocTim(el) { // tu the 3.26 / the Khach moi (1.26 da chot) / ket qua tim: tim lai be trong 2.26 theo SDT + ten roi mo lich (09/12/2026: them nut o the Khach moi)
+  var ten = el.getAttribute('data-t') || '', raw = el.getAttribute('data-s') || '';
+  var ps = raw.split(/\s*[\/\n,;]\s*|\s+-\s+/).map(function (p) { return p.replace(/\D/g, ''); }).filter(function (p) { return p.length >= 9; });
+  var qs = ps.slice(0, 2).concat(ten.replace(/\s+/g, '').length >= 3 ? [ten] : []);
+  var pick = function (r) { r = r || []; var dung = r.filter(function (x) { return Core.NC(x.ten) === Core.NC(ten); }); return dung.filter(function (x) { return Core.hvDangHoc(x); })[0] || dung[0] || (r.length === 1 ? r[0] : null); };
+  var thu = function (i) {
+    if (i >= qs.length) { bao(); alert('Chưa thấy bé này trong file 2.26 nên chưa lập được lịch học.'); return; }
+    call({ act: 'timHV', q: qs[i] }).then(function (r) { var ok = pick(r); if (ok) { bao(); lichHocMo(ok); } else thu(i + 1); }).catch(function (e) { bao(); alert('Chưa mở được lịch học: ' + e.message); });
+  };
+  bao('Đang tìm lịch học của bé...'); thu(0);
 }
 function lichHocMo(x) {
   bao('Đang lấy lịch học từ file 2.26...');
