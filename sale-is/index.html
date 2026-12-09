@@ -4456,9 +4456,6 @@ function suaHVLuu(xacNhan) {
       setTimeout(function () { bao(); }, 7000); refresh(); return;
     }
     if (bt) bt.disabled = false;
-    if (r && r.canXacNhan) {
-      e.innerHTML = '<div class="err"><b>Cảnh báo:</b> ' + (r.canhBao || []).map(esc).join('<br>') + '<div class="btns" style="margin-top:6px"><button onclick="suaHVLuu(true)" class="pri">Vẫn sửa</button></div></div>'; return;
-    }
     var loi = (r && r.loi) || ['Không sửa được'];
     e.innerHTML = (Array.isArray(loi) ? loi : [loi]).map(function (x) { return '<div class="err">' + esc(x) + '</div>'; }).join('');
   }).catch(function (er) { dangLuu--; if (bt) bt.disabled = false; e.innerHTML = '<div class="err">' + esc(er.message) + '</div>'; });
