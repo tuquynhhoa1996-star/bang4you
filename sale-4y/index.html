@@ -2447,7 +2447,7 @@ var Core = (function () {
     else if (v2.nhieu) notes.push('2.26: có nhiều dòng trùng tên + SĐT, chưa đổi tình trạng để khỏi ghi nhầm bé.');
     else if (v2.ttCol < 0) notes.push('2.26: tab "' + v2.tab + '" không có cột tình trạng, chưa ghi.');
     else if (/^NGHỈ LUÔN$/.test(NC(v2.ttCur))) notes.push('2.26: tình trạng đã là Nghỉ luôn.');
-    else if (v2.ttCur && N(v2.ttCur) !== N('Đang học')) notes.push('2.26: tình trạng dòng ' + v2.row + ' đang là "' + v2.ttCur + '", không ghi đè.');
+    else if (v2.ttCur && N(v2.ttCur) !== N('Đang học') && N(v2.ttCur) !== N('Bảo lưu')) notes.push('2.26: tình trạng dòng ' + v2.row + ' đang là "' + v2.ttCur + '", không ghi đè.');
     else e226tt = { tab: v2.tab, row: v2.row, col: v2.ttCol + 1, value: 'Nghỉ luôn' };
     var v3 = C.blViTri326(brand, reten, p);
     if (!v3.ok) notes.push('3.26: ' + v3.why);
