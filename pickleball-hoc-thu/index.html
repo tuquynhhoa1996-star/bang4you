@@ -253,7 +253,9 @@ const $=s=>document.querySelector(s);
 document.querySelectorAll('.op input').forEach(i=>i.addEventListener('change',()=>{document.querySelectorAll('.op[data-n="'+i.name+'"] label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));}));
 const ds=n=>[...document.querySelectorAll('input[name="'+n+'"]:checked')].map(x=>x.value);
 const msg=t=>{const m=$('#m');m.className='msg er';m.textContent=t;};
-if('IntersectionObserver' in window){new IntersectionObserver(e=>$('#day').classList.toggle('an',e[0].isIntersecting),{rootMargin:'0px 0px -25% 0px'}).observe($('#dang-ki'));}
+if('IntersectionObserver' in window){let dau=true,cuoi=false;const ve=()=>$('#day').classList.toggle('an',dau||cuoi);ve();
+new IntersectionObserver(e=>{dau=e[0].isIntersecting||e[0].boundingClientRect.top>0;ve()}).observe($('.cta'));
+new IntersectionObserver(e=>{cuoi=e[0].isIntersecting;ve()},{rootMargin:'0px 0px -25% 0px'}).observe($('#dang-ki'));}
 $('#f').addEventListener('submit',async e=>{e.preventDefault();
   $('#m').className='msg';
   const d={br:'pbht',ten:$('#ten').value.trim(),ns:$('#ns').value.trim(),sdt:$('#sdt').value.replace(/\D/g,''),choi:ds('choi')[0]||'',gio:ds('gio'),gc:$('#gc').value.trim()};
