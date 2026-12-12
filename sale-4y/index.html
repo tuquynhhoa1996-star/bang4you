@@ -4290,7 +4290,7 @@ function demoCall(p) {
 /* 12/12/2026 DOC NHANH TU DB (chi Hoa duyet chinh thuc): act DOC goi may chu Javis truoc; loi, qua 5 giay, du lieu cu hon 15 phut, DB tat -> ve GAS.
    Act GHI luon di GAS; sau act ghi 6 phut doc ve GAS cho khoi cu. Tat: cong_tac.py doc-tat (may chu) hoac ?db=0 / localStorage.appsale_db='0'. */
 var DOC_URL = 'https://javis.srv2114540.hstgr.cloud/ext/ygcong/sale-doc';
-var DB_ACTS = { homNay: 1, /* tuyChon de GAS: DB thieu 1 nguoi lap (Sheet PQ_BLD chua chia se SA) */ timHV: 1, timKhach: 1, timKhac: 1, dsKhach: 1, dsTaiTuc: 1, lamNong: 1 };
+var DB_ACTS = { homNay: 1, tuyChon: 1, timHV: 1, timKhach: 1, timKhac: 1, dsKhach: 1, dsTaiTuc: 1, lamNong: 1 };
 var DOC_ACTS_KHAC = /^(dangNhap|me|thongKe|lichHoc|khoPhieu|dsHoan|baoLuuDsDon|doiLichDsDon|doiLichXem|doiLichTinh|congHanDsDon|nghiLuonDsDon)$/;
 var dbSt = { nghi: 0, hold: 0 };
 function dbOn() {
