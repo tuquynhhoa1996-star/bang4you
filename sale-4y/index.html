@@ -2616,6 +2616,17 @@ var Core = (function () {
     return n;
   }
   // MUC 2: tra {ok, src, loai, lichCu, lichMoi, tu, den, hanCu, hanMoi, cachTinh, canhBao:[], lyDo, note}
+  // 14/12/2026 (t_939d1e0efbcb): ly do Doi lich hoc chon tu danh sach + ghi chu (giong Bao bao luu)
+  C.DL_LY_DO = ['Con trùng lịch học thêm', 'Ba mẹ bận đổi giờ đưa đón', 'Bé ốm hoặc chấn thương', 'Chuyển cơ sở', 'Giảm số buổi/tuần do tài chính', 'Lý do khác'];
+  C.DL_LY_KHAC = 'Lý do khác';
+  // kieu: 'thu' (doi thu/ca, khong bat buoc) | 'tam' | 'giam' | 'han' (bat buoc). Tra {ok, lyDo (ly do + ghi chu ghep lai), loi:[]}
+  C.dlLyDoGhep = function (ly, note, kieu) {
+    var l = T(ly), g = T(note).replace(/\s*[\r\n]+\s*/g, ' ').slice(0, 200), thu = kieu === 'thu', loi = [], ok = null;
+    if (l) { ok = C.DL_LY_DO.filter(function (x) { return N(x) === N(l); })[0]; if (!ok) loi.push('Lý do không có trong danh sách, chọn lại.'); }
+    else if (!thu) loi.push('Chọn lý do đổi lịch.');
+    if (ok && N(ok) === N(C.DL_LY_KHAC) && !thu && g.length < 3) loi.push('Chọn "Lý do khác" thì phải ghi chú lý do cụ thể.');
+    return { ok: !loi.length, loi: loi, lyDo: ok ? (g ? ok + ': ' + g : ok) : g };
+  };
   C.kiemDoiLich = function (brand, tabs, f, user, today, phieuRows) {
     var td = C.parseDate(today), errs = [], b = C.dlThongTin(tabs, f || {});
     if (!b.ok) return blLoi([b.why]);
@@ -5987,7 +5998,10 @@ function dlCaChon(t, ca) {
   else { if (s.kieu === 'tam') s.chon = {}; s.chon[t] = ca; }
   dlVe();
 }
-function dlGiu() { var s = dlS(); s.f = s.f || {}; ['tu', 'den', 'hanMoi', 'lyDo'].forEach(function (k) { var e = $('#dl_f_' + k); if (e) s.f[k] = e.value; }); }
+function dlGiu() { var s = dlS(); s.f = s.f || {}; ['tu', 'den', 'hanMoi', 'lyDo', 'ghiChu'].forEach(function (k) { var e = $('#dl_f_' + k); if (e) s.f[k] = e.value; }); }
+function dlGcNhan(kieu, ly) { return Core.N(ly || '') === Core.N(Core.DL_LY_KHAC) && kieu !== 'thu' ? 'Ghi chú * (bắt buộc khi chọn Lý do khác)' : 'Ghi chú (không bắt buộc)'; }
+function dlLyKiem() { var s = dlS(); dlGiu(); return Core.dlLyDoGhep(s.f.lyDo, s.f.ghiChu, s.kieu); }
+function dlLyDoDoi() { var s = dlS(); dlGiu(); dlSua(); var n = $('#dl_gc_nhan'); if (n) n.textContent = dlGcNhan(s.kieu, s.f.lyDo); }
 function dlSua() { var e = $('#dl_xem'); if (e && e.innerHTML) e.innerHTML = ''; var n = $('#dl_luon'); if (n) n.className = 'pri'; } // sua o thi bo ban xem lai cu
 function dlLuoi() {
   var s = dlS(), x = s.info, theo = {};
@@ -6016,12 +6030,13 @@ function dlChonHtml() {
   if (s.kieu === 'tam') h += dlNgayO('tu', 'Bắt đầu học 1 buổi từ ngày *') + dlNgayO('den', 'Ngày quay lại lịch cũ *');
   if (s.kieu === 'giam') h += dlNgayO('tu', 'Chuyển từ ngày *');
   if (s.kieu === 'han') h += dlNgayO('hanMoi', 'Hạn mới *', 'vd 08/03/27') + dlNgayO('tu', 'Lịch mới bắt đầu từ ngày (nếu đổi lịch)', 'để trống = hôm nay');
-  h += '<label>' + (s.kieu === 'thu' ? 'Phụ huynh nói gì (không bắt buộc)' : 'Lý do *') + '</label><textarea id="dl_f_lyDo" rows="2" style="width:100%;box-sizing:border-box" placeholder="vd Con trùng lịch học thêm thứ 3" oninput="dlSua()">' + esc((s.f || {}).lyDo || '') + '</textarea>';
+  h += '<div onchange="dlLyDoDoi()" oninput="dlSua()"><label>' + (s.kieu === 'thu' ? 'Lý do (không bắt buộc)' : 'Lý do *') + '</label>' + sel('dl_f_lyDo', Core.DL_LY_DO, (s.f || {}).lyDo, '- chọn lý do -') +
+    '<label id="dl_gc_nhan">' + dlGcNhan(s.kieu, (s.f || {}).lyDo) + '</label><input id="dl_f_ghiChu" maxlength="200" autocomplete="off" placeholder="vd Thứ 3 con học thêm tiếng Anh" value="' + esc((s.f || {}).ghiChu || '') + '"></div>';
   return h + '<div id="dl_e"></div><div id="dl_xem"></div><div class="btns"><button class="pri" id="dl_luon" onclick="dlChot(true)">' + (s.kieu === 'thu' ? 'Lưu luôn' : 'Lập phiếu luôn') + '</button><button id="dl_nut" onclick="dlXemLai()">' + (s.kieu === 'thu' ? 'Xem lại trước khi đổi' : 'Tính hạn, xem lại') + '</button><button onclick="dlBo()">Bỏ chọn</button></div><div class="sub">' + (s.kieu === 'thu' ? '"Lưu luôn" kiểm tra và ghi vào danh sách học viên trong 1 lần.' : '"Lập phiếu luôn" kiểm tra, tính hạn và lập phiếu chờ HCNS trong 1 lần.') + '</div></div>';
 }
 function dlF() {
   var s = dlS(), x = s.be; dlGiu();
-  var f = { ten: x.ten, sdt: x.sdt, ma: x.ma || '', coSo: x.coSo, lyDo: (s.f.lyDo || '').trim() };
+  var f = { ten: x.ten, sdt: x.sdt, ma: x.ma || '', coSo: x.coSo, lyDo: Core.dlLyDoGhep(s.f.lyDo, s.f.ghiChu, s.kieu).lyDo };
   f.lich = Object.keys(s.chon).sort().map(function (t) { return { t: +t, ca: s.chon[t] }; });
   var g = function (k) { var v = String(s.f[k] || '').trim(); return v ? dmy(v) : ''; };
   if (s.kieu !== 'thu') { f.loai = s.kieu === 'tam' ? Core.DL_TAM : s.kieu === 'giam' ? Core.DL_HAN : Core.DL_DOIHAN; f.tu = g('tu'); f.den = s.kieu === 'tam' ? g('den') : ''; f.hanMoi = s.kieu === 'han' ? g('hanMoi') : ''; }
@@ -6029,7 +6044,7 @@ function dlF() {
 }
 function dlLoiHtml(r) { return [].concat(r.loi).map(function (m) { return '<div class="err">' + esc(ngNgan(m)) + '</div>'; }).join(''); }
 function dlXemLai() {
-  var s = dlS(), e = $('#dl_e'), f = dlF(), kieu = s.kieu; e.innerHTML = '<div class="spin">Đang kiểm tra...</div>'; $('#dl_xem').innerHTML = '';
+  var s = dlS(), e = $('#dl_e'), f = dlF(), kieu = s.kieu, kl = dlLyKiem(); if (!kl.ok) { e.innerHTML = dlLoiHtml({ loi: kl.loi }); return; } e.innerHTML = '<div class="spin">Đang kiểm tra...</div>'; $('#dl_xem').innerHTML = '';
   call({ act: kieu === 'thu' ? 'doiLichThu' : 'doiLichTinh', f: f }).then(function (r) {
     if (s.kieu !== kieu || !$('#dl_xem')) return;
     if (!r.ok) { e.innerHTML = dlLoiHtml(r); return; }
@@ -6051,7 +6066,7 @@ function dlKetQua(r, thu, f) {
 }
 function dlChot(luon) {
   var s = dlS(), e = $('#dl_e'), thu = s.kieu === 'thu', nut = luon ? $('#dl_luon') : $('#dl_chot'), f; if (!nut || nut.disabled) return;
-  if (luon) { f = dlF(); } else { if (!s.xem) return; f = s.xem; }
+  if (luon) { var kl = dlLyKiem(); if (!kl.ok) { e.innerHTML = dlLoiHtml({ loi: kl.loi }); return; } f = dlF(); } else { if (!s.xem) return; f = s.xem; }
   nut.disabled = true; e.innerHTML = '<div class="spin">Đang lưu...</div>';
   call(thu ? { act: 'doiLichThu', f: f, xacNhan: true } : { act: 'doiLichDon', f: f }).then(function (r) {
     if (!r.ok) { e.innerHTML = dlLoiHtml(r); nut.disabled = false; return; }
