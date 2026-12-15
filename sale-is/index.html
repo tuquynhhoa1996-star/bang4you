@@ -5590,7 +5590,7 @@ function veLichHoc(L, brand, R, done) {
   var thList = []; for (var nn = R.a.y * 12 + R.a.m - 1; nn <= R.b.y * 12 + R.b.m - 1 && thList.length < LH_MAX_THANG; nn++) thList.push({ y: Math.floor(nn / 12), m: nn % 12 + 1 });
   var nth = thList.length, T = lhTrong(L, R);
   var B = Core.PHIEU[brand] || Core.PHIEU.IS, W = 1080, F = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif', cv = document.createElement('canvas'), c = cv.getContext('2d');
-  var INK = '#141b26', MUTE = '#6b7383', X = 48, CW = W - 2 * X, XANH = '#16a34a', VANG = '#f5b301', HT = '#7c3aed';
+  var INK = '#141b26', MUTE = '#6b7383', X = 48, CW = W - 2 * X, XANH = '#16a34a', VANG = '#f5b301', HT = '#ffe14d';
   var img = new Image();
   img.onload = img.onerror = function () {
     cv.width = W; cv.height = 1500 + nth * 520 + Math.ceil((T.xanh.length + T.vang.length) / 12) * 40;
@@ -5625,18 +5625,18 @@ function veLichHoc(L, brand, R, done) {
       for (var d = 1; d <= nd; d++) {
         var k = off + d - 1, cx = X + cw * (k % 7) + cw / 2, cy = y + Math.floor(k / 7) * rh + rh / 2, tp = st2[d];
         if (tp === 'bl') coBL = true; if (tp === 'ht') coHT = true;
-        if (tp && tp !== 'ngoai') { c.beginPath(); c.arc(cx, cy, rad, 0, 6.2832); c.fillStyle = tp === 'xanh' ? XANH : tp === 'bl' ? '#c3c9d3' : tp === 'ht' ? HT : VANG; c.fill(); }
-        txt(d, cx, cy + fs / 3, (tp && tp !== 'ngoai' ? '800 ' : '500 ') + fs + 'px ' + F, tp === 'ngoai' ? '#cdd2da' : tp === 'xanh' || tp === 'ht' ? '#fff' : tp === 'bl' ? '#3a414d' : tp ? '#3b2a00' : (k % 7 === 6 ? '#c62828' : INK), 'center');
+        if (tp && tp !== 'ngoai') { c.beginPath(); c.arc(cx, cy, rad, 0, 6.2832); c.fillStyle = tp === 'xanh' ? XANH : tp === 'bl' ? '#c3c9d3' : tp === 'ht' ? HT : VANG; c.fill(); if (tp === 'ht') { c.strokeStyle = '#d97706'; c.lineWidth = 3.5; c.stroke(); } }
+        txt(d, cx, cy + fs / 3, (tp && tp !== 'ngoai' ? '800 ' : '500 ') + fs + 'px ' + F, tp === 'ngoai' ? '#cdd2da' : tp === 'xanh' ? '#fff' : tp === 'bl' ? '#3a414d' : tp ? '#3b2a00' : (k % 7 === 6 ? '#c62828' : INK), 'center');
       }
       y += rows * rh + 34;
     });
     function chu(col, lb, x) { c.beginPath(); c.arc(x + 10, y - 7, 10, 0, 6.2832); c.fillStyle = col; c.fill(); txt(lb, x + 28, y, '600 21px ' + F, INK); }
-    chu(XANH, 'Đã học', X); chu(VANG, 'Lịch học sắp tới', X + 180); if (coBL) chu('#c3c9d3', 'Bảo lưu', X + 450); if (coHT) chu(HT, 'Học thử', X + (coBL ? 640 : 450));
+    chu(XANH, 'Đã học', X); chu(VANG, 'Lịch học sắp tới', X + 180); if (coBL) chu('#c3c9d3', 'Bảo lưu', X + 450); if (coHT) chu(HT, 'Học thử', X + (coBL ? 640 : 450)); if (coHT) { c.beginPath(); c.arc(X + (coBL ? 640 : 450) + 10, y - 7, 10, 0, 6.2832); c.strokeStyle = '#d97706'; c.lineWidth = 2.5; c.stroke(); }
     // danh sach ngay trong khoang (de doc nhanh, khong can dem o)
     function dsNgay(lb, ds, col) { if (!ds.length) return; y += 40; c.beginPath(); c.arc(X + 8, y - 7, 8, 0, 6.2832); c.fillStyle = col; c.fill(); txt(lb + ' (' + ds.length + ' buổi)', X + 26, y, '700 22px ' + F, INK); y += 30; c.font = '500 21px ' + F; c.fillStyle = MUTE; y = veWrap(c, ds.map(lhNgan).join(', '), X + 26, y, CW - 26, 29) - 29; }
     y += 6; dsNgay('Đã học', T.xanh, XANH); dsNgay('Sắp tới', T.vang, VANG);
     // 15/12/2026: buoi hoc thu luon co dong chu (ke ca ngoai khoang chon), khong tinh vao so buoi
-    if (L.hocThu) { y += 40; c.beginPath(); c.arc(X + 8, y - 7, 8, 0, 6.2832); c.fillStyle = HT; c.fill(); txt('Buổi học thử: ' + L.hocThu, X + 26, y, '700 22px ' + F, INK); }
+    if (L.hocThu) { y += 40; c.beginPath(); c.arc(X + 8, y - 7, 8, 0, 6.2832); c.fillStyle = HT; c.fill(); c.strokeStyle = '#d97706'; c.lineWidth = 2.5; c.stroke(); txt('Buổi học thử: ' + L.hocThu, X + 26, y, '700 22px ' + F, INK); }
     if (!T.xanh.length && !T.vang.length && !L.hocThu) { y += 40; txt('Không có buổi học nào trong khoảng này.', X, y, '600 22px ' + F, MUTE); }
     if (L.dangBL && !L.blLai) { y += 38; c.font = '500 19px ' + F; c.fillStyle = MUTE; y = veWrap(c, 'Bé đang bảo lưu, các buổi còn lại sẽ xếp lịch khi bé đi học lại. Số buổi còn lại vẫn được giữ nguyên.', X, y, CW, 26) - 26; }
     if (L.du && T.vang.length) { y += 38; c.font = '500 19px ' + F; c.fillStyle = MUTE; y = veWrap(c, 'Ngày màu vàng tính theo thứ học hằng tuần, có thể đổi khi nghỉ lễ hoặc nghỉ mưa. Trung tâm sẽ báo ba mẹ khi đổi lịch.', X, y, CW, 26) - 26; }
