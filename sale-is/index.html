@@ -800,7 +800,7 @@ var Core = (function () {
     var h = {}; (hdr || []).forEach(function (x, i) { var k = NC(x); if (k && h[k] == null) h[k] = i; });
     var c = { ten: cot1(h, ['TÊN HỌC SINH', 'TÊN HỌC VIÊN']), ma: cot1(h, ['MÃ HV']), lop: cot1(h, ['LỚP', 'TUYỂN']), khoa: cot1(h, ['KHÓA HỌC', 'KHOÁ HỌC']),
       bd: cot1(h, ['NGÀY BẮT ĐẦU']), kt: cot1(h, ['NGÀY KẾT THÚC']), dk: cot1(h, ['SỐ BUỔI ĐĂNG KÍ', 'SỐ BUỔI ĐĂNG KÝ']), con: cot1(h, ['SỐ BUỔI CÒN LẠI']),
-      tt: cot1(h, ['TÌNH TRẠNG KH', 'TÌNH TRẠNG KHÓA HỌC', 'TÌNH TRẠNG KHOÁ HỌC', 'TÌNH TRẠNG']), blTu: cot1(h, C.BL_COT_226), blLai: cot1(h, ['BẢO LƯU ĐI HỌC LẠI', 'BL ĐI HỌC LẠI NGÀY', 'NGÀY BẢO LƯU ĐI HỌC LẠI']) }, hc = -1;
+      sdt: cot1(h, ['SĐT LIÊN HỆ', 'SĐT', 'SỐ ĐIỆN THOẠI']), tt: cot1(h, ['TÌNH TRẠNG KH', 'TÌNH TRẠNG KHÓA HỌC', 'TÌNH TRẠNG KHOÁ HỌC', 'TÌNH TRẠNG']), blTu: cot1(h, C.BL_COT_226), blLai: cot1(h, ['BẢO LƯU ĐI HỌC LẠI', 'BL ĐI HỌC LẠI NGÀY', 'NGÀY BẢO LƯU ĐI HỌC LẠI']) }, hc = -1;
     Object.keys(h).forEach(function (k) { if (hc < 0 && /^(HẠN SAU TẾT|CỘNG HẠN SAU TẾT|NGÀY KẾT THÚC SAU TẾT)/.test(k.normalize('NFC'))) hc = h[k]; });
     if (c.ten < 0 || c.con < 0 || c.dk < 0) return null;
     var tn = C.dayNum(C.parseDate(today)), dkN = /^-?\d+$/.test(cell(row, c.dk)) ? +cell(row, c.dk) : null, conN = /^-?\d+$/.test(cell(row, c.con)) ? +cell(row, c.con) : null;
@@ -843,8 +843,50 @@ var Core = (function () {
     var last = vang.length ? vang[vang.length - 1] : null, ktO = C.parseDate(cell(row, hc >= 0 ? hc : c.kt)) || C.parseDate(cell(row, c.kt));
     return { ten: cell(row, c.ten).replace(/\s+/g, ' '), tenIn: C.hoTenBe(cell(row, c.ten)), ma: cell(row, c.ma), coSo: String(coSo || '').replace(/^BĐ\s+/, ''), lop: cell(row, c.lop), khoa: cell(row, c.khoa),
       bd: bdO ? C.fmtDate(bdO) : '', kt: dangBL && !blLaiO ? '' : ktO && !(last && C.dayNum(ktO) < C.dayNum(last)) && C.dayNum(ktO) >= tn ? C.fmtDate(ktO) : (last ? C.fmtDate(last) : (ktO ? C.fmtDate(ktO) : '')), y: dkN, z: conN, x: dkN != null && conN != null ? dkN - conN : null,
-      lich: lich.map(function (l) { return { thu: l.thu, gio: l.gio }; }), xanh: xanh.map(C.fmtDate), htNgay: htNgay, vang: vang.map(C.fmtDate), du: du, suyRa: suyRa, hn: today,
+      sdts: c.sdt >= 0 ? C.phones(raw(row, c.sdt)).map(function (p) { return p.sdt; }) : [], lich: lich.map(function (l) { return { thu: l.thu, gio: l.gio }; }), xanh: xanh.map(C.fmtDate), htNgay: htNgay, vang: vang.map(C.fmtDate), du: du, suyRa: suyRa, hn: today,
       tt: ttS, dangBL: dangBL, blTu: blTuO ? C.fmtDate(blTuO) : '', blLai: blLaiO ? C.fmtDate(blLaiO) : '' };
+  };
+  // ---------- BUOI HOC THU tren anh Lich hoc gui PH (15/12/2026, chi Hoa duyet de xuat cua Linh sale 4YOU: PH hay hoi "buoi hoc thu dau") ----------
+  // Lay ngay hoc thu tu 1.26 (v1 = mang 2 chieu tab data), khop theo SDT + ten be. Chi DOC. L = ket qua lichHocBe. Tra 'dd/mm/yyyy' hoac '' (khong co thi khong hien, khong loi).
+  // Ngay hoc thu KHONG tinh vao Da hoc x/y va Con lai (L.x, L.z giu nguyen).
+  C.hocThuUng = function (brand, v1, ten, sdts) {
+    var out = [], cfg = C.BRANDS[brand]; if (!cfg || !v1 || v1.length < 2) return out;
+    var h = C.header(v1[0]), cp = col(h, cfg.data.phone), cn = col(h, cfg.data.name); if (cp < 0 || cn < 0) return out;
+    var want = {}; (sdts || []).forEach(function (p) { var d = String(p || '').replace(/\D/g, ''); if (d.length >= 9) want[d.slice(-9)] = 1; });
+    var nk = function (t) { return noDau(C.hoTenBe(t) || t); }, tk = nk(ten); if (!tk || !Object.keys(want).length) return out;
+    for (var i = 1; i < v1.length; i++) {
+      var r = v1[i]; if (!r || nk(cell(r, cn)) !== tk) continue;
+      var ps = C.phones(raw(r, cp)).map(function (p) { return p.sdt.slice(-9); }); if (!ps.some(function (p) { return want[p]; })) continue;
+      var o = rowObj(cfg, h, r, i), daHoc = N(o.hocThu) === N('Đã học thử'), chotOk = N(o.chot) === N(DONE_CLOSE);
+      if (!daHoc && !chotOk) continue;
+      o.ngayHocThu.forEach(function (s) { out.push({ s: s, chotOk: chotOk && !daHoc }); });
+    }
+    return out;
+  };
+  C.chonHocThu = function (L, cands, today) {
+    if (!L) return ''; var td = C.parseDate(today), tn = td ? C.dayNum(td) : null; if (tn == null) return '';
+    var bd = C.parseDate(L.bd), ref = bd ? C.dayNum(bd) : tn, lim = bd ? ref + 3 : tn, best = null, yr = (bd || td).y;
+    var daCo = {}; (L.xanh || []).concat(L.vang || []).forEach(function (s) { var o = C.parseDate(s); if (o) daCo[C.dayNum(o)] = 1; });
+    // 2.26 da co buoi hoc TRUOC ngay bat dau khoa = buoi hoc thu da duoc ghi o 2.26, khong hien trung
+    if (bd && (L.xanh || []).some(function (s) { var o = C.parseDate(s); return o && C.dayNum(o) < ref; })) return '';
+    (cands || []).forEach(function (c) {
+      var p = null;
+      if (/^\s*\d{1,2}[\/.\-]\d{1,2}\s*(?![\d\/.\-])/.test(c.s)) { [yr - 1, yr, yr + 1].forEach(function (y) { var q = C.parseDate(String(c.s).replace(/[.\-]/g, '/'), y); if (q && (!p || Math.abs(C.dayNum(q) - ref) < Math.abs(C.dayNum(p) - ref))) p = q; }); }
+      else p = C.parseDate(c.s, yr);
+      if (!p) return; var n = C.dayNum(p);
+      if (n > lim || n < ref - 120 || daCo[n]) return;
+      if (c.chotOk && n > tn) return;
+      if (!best || n > best.n) best = { n: n, o: p };
+    });
+    if (best) return C.fmtDate(best.o);
+    // khong co o 1.26: dung o "HT dd/mm" cua 2.26 (neu co, chi hien 1 lan)
+    var ht = (L.htNgay || []).map(function (s) { return C.parseDate(s); }).filter(Boolean).sort(function (a, b) { return C.dayNum(b) - C.dayNum(a); })[0];
+    return ht && !daCo[C.dayNum(ht)] ? C.fmtDate(ht) : '';
+  };
+  C.ganHocThu = function (L, brand, v1, today) {
+    if (!L) return L;
+    try { L.hocThu = C.chonHocThu(L, C.hocThuUng(brand, v1, L.ten, L.sdts), today); } catch (e) { L.hocThu = ''; }
+    return L;
   };
   C.HV_DANG = /^(ĐANG HỌC|BẢO LƯU|HS CŨ ĐI HỌC LẠI|HV NGHỈ (LUÔN )?ĐI HỌC LẠI)/;
   C.hvDangHoc = function (x) { return C.HV_DANG.test(NC(x && x.tt)); };
@@ -4312,7 +4354,8 @@ function demoCall(p) {
           var hh = (d.hv || []).filter(function (z) { return z.row === p.row && z.coSo === p.coSo; })[0] || {}, td = Core.parseDate(today), ds = function (n) { var o = Core.addDays(td, n); return ('0' + o.d).slice(-2) + '/' + ('0' + o.m).slice(-2); };
           var hd = ['STT', 'TÊN HỌC SINH', 'MÃ HV', 'LỚP', 'KHÓA HỌC', 'THỨ 2', 'THỨ 3', 'THỨ 4', 'THỨ 5', 'THỨ 6', 'THỨ 7', 'CN', 'NGÀY BẮT ĐẦU', 'NGÀY KẾT THÚC', 'SỐ BUỔI ĐĂNG KÍ', 'SỐ BUỔI CÒN LẠI', '1', '2', '3', '4', '5', '6'];
           var rw = ['1', hh.ten || '', hh.ma || '', hh.lop || '', hh.khoa || '', 'CA 3', '', 'CA 3', '', '', '', '', Core.fmtDate(Core.addDays(td, -21)), hh.han || '', '24', String(hh.con != null ? hh.con : 20), ds(-21), ds(-19), ds(-14), ds(-12), ds(-7), ds(-5)];
-          return ok(Core.lichHocBe(b, p.coSo, hd, rw, today));
+          var LD = Core.lichHocBe(b, p.coSo, hd, rw, today); LD.hocThu = Core.fmtDate(Core.addDays(td, -24)); // demo: buoi hoc thu truoc ngay bat dau khoa
+          return ok(LD);
         }
         if (p.act === 'timHV') return ok(Core.ganQuayLai(b, Core.timHV(d.hv, p.q, 15), d.reten, today));
         if (p.act === 'timKhac') return ok(Core.timKhac(b, d.data, u, p.q, today, 10, d.reten));
@@ -5509,6 +5552,8 @@ function lhThang(L, ym, R) { // ym = {y,m}; xanh = da hoc, vang = du kien, bl = 
   var a = L.dangBL && Core.parseDate(L.blTu), b = L.dangBL && L.blLai ? Core.parseDate(L.blLai) : null, h = Core.parseDate(L.hn);
   if (a) { var a2 = Core.dayNum(a), b2 = b ? Core.dayNum(b) - 1 : Core.dayNum(h);
     for (var d = 1; d <= nd; d++) { var n = Core.dayNum({ y: ym.y, m: ym.m, d: d }); if (n >= a2 && n <= b2 && !set[d]) set[d] = 'bl'; } }
+  // 15/12/2026: buoi hoc thu to mau rieng (tim), khong de len buoi da hoc / sap hoc; khong tinh vao Da hoc x/y va Con lai
+  var ht = L.hocThu && Core.parseDate(L.hocThu); if (ht && ht.y === ym.y && ht.m === ym.m && !set[ht.d]) set[ht.d] = 'ht';
   for (var e = 1; e <= nd; e++) { var ne = Core.dayNum({ y: ym.y, m: ym.m, d: e }); if (ne < an || ne > bn) set[e] = 'ngoai'; }
   return set;
 }
@@ -5533,6 +5578,7 @@ function lhTin(L, brand, R) { // tin nhan chu gui PH, chi gom khoang da chon
   s.push('Từ ' + Core.fmtDate(R.a) + ' đến ' + Core.fmtDate(R.b));
   if (L.coSo) s.push('Cơ sở: ' + L.coSo); if (lp.v) s.push(lp.lb + ': ' + lp.v); var lt = lhLichTxt(L); if (lt) s.push('Lịch học: ' + lt);
   if (L.dangBL) s.push('Trạng thái: Đang bảo lưu' + (L.blTu ? ' từ ' + L.blTu : '') + (L.blLai ? ', đi học lại ' + L.blLai : ', chưa hẹn ngày đi học lại'));
+  if (L.hocThu) s.push('Buổi học thử: ' + L.hocThu + ' (không tính vào số buổi của khoá)');
   s.push('Đã học trong khoảng (' + T.xanh.length + ' buổi): ' + (T.xanh.length ? T.xanh.map(lhNgan).join(', ') : 'chưa có'));
   if (T.vang.length) s.push('Lịch học sắp tới (' + T.vang.length + ' buổi): ' + T.vang.map(lhNgan).join(', '));
   s.push('Cả khoá: đã học ' + (L.x != null && L.y != null ? L.x + '/' + L.y : (L.xanh || []).length) + ' buổi' + (L.z != null ? ', còn lại ' + L.z + ' buổi' : '') + (L.kt ? ', dự kiến kết thúc ' + L.kt : '') + '.');
@@ -5544,7 +5590,7 @@ function veLichHoc(L, brand, R, done) {
   var thList = []; for (var nn = R.a.y * 12 + R.a.m - 1; nn <= R.b.y * 12 + R.b.m - 1 && thList.length < LH_MAX_THANG; nn++) thList.push({ y: Math.floor(nn / 12), m: nn % 12 + 1 });
   var nth = thList.length, T = lhTrong(L, R);
   var B = Core.PHIEU[brand] || Core.PHIEU.IS, W = 1080, F = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif', cv = document.createElement('canvas'), c = cv.getContext('2d');
-  var INK = '#141b26', MUTE = '#6b7383', X = 48, CW = W - 2 * X, XANH = '#16a34a', VANG = '#f5b301';
+  var INK = '#141b26', MUTE = '#6b7383', X = 48, CW = W - 2 * X, XANH = '#16a34a', VANG = '#f5b301', HT = '#7c3aed';
   var img = new Image();
   img.onload = img.onerror = function () {
     cv.width = W; cv.height = 1500 + nth * 520 + Math.ceil((T.xanh.length + T.vang.length) / 12) * 40;
@@ -5568,7 +5614,7 @@ function veLichHoc(L, brand, R, done) {
     y += 86 + 36; txt('Trong khoảng đã chọn: ' + T.xanh.length + ' buổi đã học' + (T.vang.length ? ', ' + T.vang.length + ' buổi sắp tới' : ''), X, y, '600 22px ' + F, INK);
     y += 40;
     // luoi lich thang gon: moi thang 1 khoi nho, ngay ngoai khoang mo nhat
-    var coBL = false, cw = CW / 7, TH = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], rh = 54, rad = 20, fs = 22;
+    var coBL = false, coHT = false, cw = CW / 7, TH = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], rh = 54, rad = 20, fs = 22;
     thList.forEach(function (tm, ti) {
       var st2 = lhThang(L, tm, R);
       txt('Tháng ' + tm.m + '/' + tm.y, X, y, '800 25px ' + F, B.mau); y += 30;
@@ -5578,18 +5624,20 @@ function veLichHoc(L, brand, R, done) {
       for (var i = 0; i <= rows; i++) { c.beginPath(); c.moveTo(X, y + i * rh); c.lineTo(X + CW, y + i * rh); c.stroke(); }
       for (var d = 1; d <= nd; d++) {
         var k = off + d - 1, cx = X + cw * (k % 7) + cw / 2, cy = y + Math.floor(k / 7) * rh + rh / 2, tp = st2[d];
-        if (tp === 'bl') coBL = true;
-        if (tp && tp !== 'ngoai') { c.beginPath(); c.arc(cx, cy, rad, 0, 6.2832); c.fillStyle = tp === 'xanh' ? XANH : tp === 'bl' ? '#c3c9d3' : VANG; c.fill(); }
-        txt(d, cx, cy + fs / 3, (tp && tp !== 'ngoai' ? '800 ' : '500 ') + fs + 'px ' + F, tp === 'ngoai' ? '#cdd2da' : tp === 'xanh' ? '#fff' : tp === 'bl' ? '#3a414d' : tp ? '#3b2a00' : (k % 7 === 6 ? '#c62828' : INK), 'center');
+        if (tp === 'bl') coBL = true; if (tp === 'ht') coHT = true;
+        if (tp && tp !== 'ngoai') { c.beginPath(); c.arc(cx, cy, rad, 0, 6.2832); c.fillStyle = tp === 'xanh' ? XANH : tp === 'bl' ? '#c3c9d3' : tp === 'ht' ? HT : VANG; c.fill(); }
+        txt(d, cx, cy + fs / 3, (tp && tp !== 'ngoai' ? '800 ' : '500 ') + fs + 'px ' + F, tp === 'ngoai' ? '#cdd2da' : tp === 'xanh' || tp === 'ht' ? '#fff' : tp === 'bl' ? '#3a414d' : tp ? '#3b2a00' : (k % 7 === 6 ? '#c62828' : INK), 'center');
       }
       y += rows * rh + 34;
     });
     function chu(col, lb, x) { c.beginPath(); c.arc(x + 10, y - 7, 10, 0, 6.2832); c.fillStyle = col; c.fill(); txt(lb, x + 28, y, '600 21px ' + F, INK); }
-    chu(XANH, 'Đã học', X); chu(VANG, 'Lịch học sắp tới', X + 180); if (coBL) chu('#c3c9d3', 'Bảo lưu', X + 450);
+    chu(XANH, 'Đã học', X); chu(VANG, 'Lịch học sắp tới', X + 180); if (coBL) chu('#c3c9d3', 'Bảo lưu', X + 450); if (coHT) chu(HT, 'Học thử', X + (coBL ? 640 : 450));
     // danh sach ngay trong khoang (de doc nhanh, khong can dem o)
     function dsNgay(lb, ds, col) { if (!ds.length) return; y += 40; c.beginPath(); c.arc(X + 8, y - 7, 8, 0, 6.2832); c.fillStyle = col; c.fill(); txt(lb + ' (' + ds.length + ' buổi)', X + 26, y, '700 22px ' + F, INK); y += 30; c.font = '500 21px ' + F; c.fillStyle = MUTE; y = veWrap(c, ds.map(lhNgan).join(', '), X + 26, y, CW - 26, 29) - 29; }
     y += 6; dsNgay('Đã học', T.xanh, XANH); dsNgay('Sắp tới', T.vang, VANG);
-    if (!T.xanh.length && !T.vang.length) { y += 40; txt('Không có buổi học nào trong khoảng này.', X, y, '600 22px ' + F, MUTE); }
+    // 15/12/2026: buoi hoc thu luon co dong chu (ke ca ngoai khoang chon), khong tinh vao so buoi
+    if (L.hocThu) { y += 40; c.beginPath(); c.arc(X + 8, y - 7, 8, 0, 6.2832); c.fillStyle = HT; c.fill(); txt('Buổi học thử: ' + L.hocThu, X + 26, y, '700 22px ' + F, INK); }
+    if (!T.xanh.length && !T.vang.length && !L.hocThu) { y += 40; txt('Không có buổi học nào trong khoảng này.', X, y, '600 22px ' + F, MUTE); }
     if (L.dangBL && !L.blLai) { y += 38; c.font = '500 19px ' + F; c.fillStyle = MUTE; y = veWrap(c, 'Bé đang bảo lưu, các buổi còn lại sẽ xếp lịch khi bé đi học lại. Số buổi còn lại vẫn được giữ nguyên.', X, y, CW, 26) - 26; }
     if (L.du && T.vang.length) { y += 38; c.font = '500 19px ' + F; c.fillStyle = MUTE; y = veWrap(c, 'Ngày màu vàng tính theo thứ học hằng tuần, có thể đổi khi nghỉ lễ hoặc nghỉ mưa. Trung tâm sẽ báo ba mẹ khi đổi lịch.', X, y, CW, 26) - 26; }
     if (L.x != null && (L.xanh || []).length !== L.x) { y += 34; c.font = '500 19px ' + F; c.fillStyle = MUTE; y = veWrap(c, 'Tổng buổi đã học lấy theo số trong sổ của trung tâm (' + L.x + ' buổi), có thể gồm buổi học bù hoặc buổi chuyển từ khoá trước.', X, y, CW, 26) - 26; }
