@@ -8,6 +8,7 @@
 header{position:sticky;top:0;z-index:5;background:#021247;color:#fff;padding:10px 14px}
 header .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
 header b{font-size:17px}header small{opacity:.85}
+.pbseg{display:flex;gap:6px;margin:0 0 10px}.pbseg button{flex:1;padding:10px;border:1px solid #cdd3e0;border-radius:8px;background:#fff;color:#021247;font-weight:600}.pbseg button.on{background:#021247;color:#fff}input.pbh{width:auto;display:inline-block;margin:0 8px 0 0;vertical-align:middle}
 .seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;padding:7px;border:0;border-radius:8px;background:rgba(255,255,255,.18);color:#fff;font-weight:600}.seg button.on{background:#fff;color:#021247}
 .banner{background:#fff3cd;color:#7a5b00;padding:8px 14px;font-size:13px;border-bottom:1px solid #f0d98a}
 main{padding:12px;max-width:640px;margin:0 auto}
@@ -4644,7 +4645,7 @@ function pbSub(x) { st.pb.sub = x; st.pb.kq = null; render(); if (x === 'cc') pb
 function pbChonLop(v) { st.pb.lopChon = v; st.pb.kq = null; render(); }
 function lopView() {
   if (!st.pb) st.pb = { sub: 'dd', ds: null, cc: null, lopChon: '', thang: '', loi: '' };
-  var P = st.pb, h = '<div class="seg"><button class="' + (P.sub === 'dd' ? 'on' : '') + '" onclick="pbSub(\'dd\')">Điểm danh</button><button class="' + (P.sub === 'cc' ? 'on' : '') + '" onclick="pbSub(\'cc\')">Chấm công</button></div>';
+  var P = st.pb, h = '<div class="pbseg"><button class="' + (P.sub === 'dd' ? 'on' : '') + '" onclick="pbSub(\'dd\')">Điểm danh</button><button class="' + (P.sub === 'cc' ? 'on' : '') + '" onclick="pbSub(\'cc\')">Chấm công</button></div>';
   if (P.loi) h += '<div class="err">' + esc(P.loi) + '</div>';
   if (!P.ds) return h + '<div class="empty"><span class="spin"></span> Đang đọc danh sách lớp...</div>';
   return h + (P.sub === 'dd' ? pbDdView() : pbCcView());
