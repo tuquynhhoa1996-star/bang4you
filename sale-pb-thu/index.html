@@ -1334,7 +1334,7 @@ var Core = (function () {
       put(rc.care, today2); if (cl0) put(rc.close, pickOpt(o.chot, cl0)); if (tt) put(rc.status, pickOpt(o.trangThai, tt)); if (hf) put(rc.form, hf); if (ly0) put(rc.reason, pickOpt(o.lyDo, ly0));
       put(rc.note, stamp(td, T(ch.ghiNote) || 'khoá đang học (dòng cũ ' + rowNo + ' đã chốt)', user.ten));
     } else {
-    put(rc.close, pickOpt(o.chot, 'Đã thành công')); put(rc.status, tt || pickOpt(o.trangThai, 'Tái đăng kí')); if (hf) put(rc.form, hf);
+    put(rc.close, pickOpt(o.chot, 'Đã thành công')); put(rc.status, tt || pickOpt(o.trangThai, brand === 'PB' ? 'Tái đăng ký' : 'Tái đăng kí')); if (hf) put(rc.form, hf);
     put(rc.amount, +money); put(rc.payMethod, ht); put(rc.payDate, C.fmtDate(nt));
     put(rc.note, stamp(td, T(ch.ghiNote) || 'thu thêm học phí (tái kí/bổ sung) từ dòng ' + rowNo, user.ten));
     }
@@ -1406,11 +1406,11 @@ var Core = (function () {
     chk(o.lienHe, lh, 'Tình trạng liên hệ'); chk(o.chot, cl, 'Chốt sale'); chk(o.trangThai, tt, 'Tình trạng học viên'); chk(o.hinhThuc, hf, 'Hình thức học'); chk(o.lyDo, ly, 'Lý do');
     if (lh) setCol(rc.contact, lh, 'Liên hệ');
     if (cl) setCol(rc.close, cl, 'Chốt sale');
-    if (T(ch.coSo) && cl && N(cl) === N(DONE_CLOSE)) { var cs2 = T(ch.coSo), csOk2 = (o.base || []).filter(function (x) { return N(x) === N(cs2); })[0]; if (o.base && o.base.length && !csOk2) errs.push('Cơ sở "' + cs2 + '" không có trong danh sách của file 3.26.'); else setCol(rc.base, csOk2 || cs2, 'Cơ sở'); }
+    if (T(ch.coSo) && cl && N(cl) === N(DONE_CLOSE)) { var cs2 = T(ch.coSo), csOk2 = (o.base || []).filter(function (x) { return N(x) === N(cs2); })[0]; if (o.base && o.base.length && !csOk2) errs.push('Cơ sở "' + cs2 + '" không có trong danh sách của file 3.26.'); else if (rc.base) setCol(rc.base, csOk2 || cs2, 'Cơ sở'); }
     // 11/11/2026: chot thanh cong -> SALE GOI = sale phu trach co so (sale lam viec nay duoc tinh tai ki)
     if (cl && N(cl) === N(DONE_CLOSE) && sale && !C.sameSale(sale, cell(r, col(h, rc.sale)))) setCol(rc.sale, sale, 'Sale gọi');
     // chot thanh cong ma chua chon tinh trang -> mac dinh Tai dang ki (giong cach sale dang dien)
-    if (!tt && cl && N(cl) === N(DONE_CLOSE) && !cell(r, col(h, rc.status)).match(/^t[áa]i đ/i)) tt = pickOpt(o.trangThai, 'Tái đăng kí');
+    if (!tt && cl && N(cl) === N(DONE_CLOSE) && !cell(r, col(h, rc.status)).match(/^t[áa]i đ/i)) tt = (o.trangThai || []).filter(function (x) { return /^t[áa]i đ/i.test(x); })[0] || pickOpt(o.trangThai, brand === 'PB' ? 'Tái đăng ký' : 'Tái đăng kí'); // 16/12/2026: PB ghi 'ký', IS 'kí'
     if (tt) setCol(rc.status, tt, 'Tình trạng HV');
     if (hf) setCol(rc.form, hf, 'Hình thức học');
     if (ly) setCol(rc.reason, ly, 'Lý do');
@@ -1592,7 +1592,7 @@ var Core = (function () {
     }
     var rc = C.BRANDS[brand].reten;
     return { ten: cell(r, col(h, rc.name)), ngaySinh: cell(r, col(h, 'NGÀY SINH')), lop: cell(r, col(h, 'LỚP')), truong: cell(r, col(h, 'TRƯỜNG HỌC')),
-      sdt: raw(r, col(h, rc.phone)).trim(), coSo: cell(r, col(h, rc.base)), sale: cell(r, col(h, rc.sale)), loai: 'Retention' };
+      sdt: raw(r, col(h, rc.phone)).trim(), coSo: cell(r, col(h, rc.base)) || (brand === 'PB' ? 'Thùy Anh' : ''), sale: cell(r, col(h, rc.sale)), loai: 'Retention' }; // 16/12/2026 PB: file 1.5 khong co cot co so, chi 1 san Thuy Anh
   };
   // "500k" -> 500000, "1tr2" / "1,2tr" -> 1200000, "1.700.000" -> 1700000
   C.soTien = function (x) {
@@ -4457,7 +4457,7 @@ return function (text) { var Q = req('index'), L = req('QRErrorCorrectLevel'); v
 
 </script>
 <script>
-var API_URL = 'https://script.google.com/macros/s/AKfycbxhctYAgoYeu8MGP6VBBOnJaIJ3Fz-pTl-qzIuAGEGjGLE1tmaxuy0Ts76pdvzZVQ6Tng/exec';          // dist: dia chi trien khai Apps Script. Rong -> chi chay che do demo
+var API_URL = '';          // dist: dia chi trien khai Apps Script. Rong -> chi chay che do demo
 var FIX = 'PB'.indexOf('/*') === 0 ? '' : 'PB';  // 05/11/2026 chi Hoa: tach app IS rieng, 4YOU rieng
 var DEMO = !API_URL || /[?&]demo=1/.test(location.search);
 var st = { brand: null, tab: 'homnay', me: null, thu: DEMO, opt: {}, hn: null, kq: [], q: '' };
@@ -4627,10 +4627,68 @@ function render() {
   if (DOC_THU) h += '<div class="banner"><b>BẢN THỬ PICKLEBALL</b>: chạy trên bản sao file, dữ liệu thử, chưa dành cho sale thật.</div>';
   if (!st.thu && st.banSao) h += '<div class="banner"><b>ĐANG CHẠY THỬ</b>: dữ liệu lưu vào file bản sao, chưa vào file 1.26 thật.</div>';
   if (st.thu) h += '<div class="banner"><b>CHẾ ĐỘ THỬ</b>: lưu chỉ để xem trước, <b>không ghi vào Sheet thật</b>.' + (DEMO ? ' Dữ liệu là dữ liệu mẫu.' : '') + '</div>';
-  var body = st.tab === 'homnay' ? homView() : st.tab === 'khach' ? khachView() : st.tab === 'giai' ? giaiView() : st.tab === 'phieu' ? phieuView() : st.tab === 'muado' ? muaDoView() : st.tab === 'hoan' ? hoanView() : st.tab === 'bldon' ? blDonView() : st.tab === 'nldon' ? nlchView('NL') : st.tab === 'chdon' ? nlchView('CH') : st.tab === 'dldon' ? dlView() : st.tab === 'data' ? dataView() : st.tab === 'hieuqua' ? hqView() : st.tab === 'baoluu' ? blView() : themView();
-  h += '<main>' + body + '</main><nav>' + [['homnay', 'Hôm nay'], ['khach', 'Học viên'], ['data', '+ Data mới'], ['them', '+ Học thử'], ['giai', '+ Giải'], ['phieu', 'Phiếu thu']].map(function (t) { return '<button class="' + (st.tab === t[0] || (st.tab === 'muado' || st.tab === 'hoan' || st.tab === 'bldon' || st.tab === 'nldon' || st.tab === 'chdon' || st.tab === 'dldon') && t[0] === 'phieu' ? 'on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</nav>';
+  var body = st.tab === 'lop' ? lopView() : st.tab === 'homnay' ? homView() : st.tab === 'khach' ? khachView() : st.tab === 'giai' ? giaiView() : st.tab === 'phieu' ? phieuView() : st.tab === 'muado' ? muaDoView() : st.tab === 'hoan' ? hoanView() : st.tab === 'bldon' ? blDonView() : st.tab === 'nldon' ? nlchView('NL') : st.tab === 'chdon' ? nlchView('CH') : st.tab === 'dldon' ? dlView() : st.tab === 'data' ? dataView() : st.tab === 'hieuqua' ? hqView() : st.tab === 'baoluu' ? blView() : themView();
+  h += '<main>' + body + '</main><nav>' + [['homnay', 'Hôm nay'], ['khach', 'Học viên'], ['data', '+ Data mới'], ['them', '+ Học thử'], ['giai', '+ Giải'], ['phieu', 'Phiếu thu']].concat(st.brand === 'PB' ? [['lop', 'Lớp học']] : []).map(function (t) { return '<button class="' + (st.tab === t[0] || (st.tab === 'muado' || st.tab === 'hoan' || st.tab === 'bldon' || st.tab === 'nldon' || st.tab === 'chdon' || st.tab === 'dldon') && t[0] === 'phieu' ? 'on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</nav>';
   $('#app').innerHTML = h;
 }
+
+// ---------- YG PICKLEBALL: lop hoc, diem danh, cham cong (ban thu 16/12/2026) ----------
+function pbHom() { var d = new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+function pbTai() {
+  if (!st.pb) st.pb = { sub: 'dd', ds: null, cc: null, lopChon: '', thang: '', loi: '' };
+  if (!st.pb.ds) call({ act: 'pbLop' }).then(function (r) { st.pb.ds = r; if (!st.pb.lopChon && r.lop.length) st.pb.lopChon = r.lop[0].ma; render(); }).catch(function (e) { st.pb.loi = e.message; render(); });
+  if (st.pb.sub === 'cc') pbTaiCc();
+}
+function pbTaiCc() { call({ act: 'pbChamCong', thang: st.pb.thang }).then(function (r) { st.pb.cc = r; st.pb.thang = r.thang; render(); }).catch(function (e) { st.pb.loi = e.message; render(); }); }
+function pbSub(x) { st.pb.sub = x; st.pb.kq = null; render(); if (x === 'cc') pbTaiCc(); }
+function pbChonLop(v) { st.pb.lopChon = v; st.pb.kq = null; render(); }
+function lopView() {
+  if (!st.pb) st.pb = { sub: 'dd', ds: null, cc: null, lopChon: '', thang: '', loi: '' };
+  var P = st.pb, h = '<div class="seg"><button class="' + (P.sub === 'dd' ? 'on' : '') + '" onclick="pbSub(\'dd\')">Điểm danh</button><button class="' + (P.sub === 'cc' ? 'on' : '') + '" onclick="pbSub(\'cc\')">Chấm công</button></div>';
+  if (P.loi) h += '<div class="err">' + esc(P.loi) + '</div>';
+  if (!P.ds) return h + '<div class="empty"><span class="spin"></span> Đang đọc danh sách lớp...</div>';
+  return h + (P.sub === 'dd' ? pbDdView() : pbCcView());
+}
+function pbDdView() {
+  var P = st.pb, d = P.ds, lop = d.lop.filter(function (x) { return x.ma === P.lopChon; })[0] || d.lop[0], h = '';
+  if (!lop) return '<div class="empty">Chưa có lớp nào trong 1.3.</div>';
+  h += '<div class="card"><div class="t"><span class="n">Điểm danh lớp</span><span class="tag grn">' + esc(lop.loai || '') + '</span></div>';
+  h += '<label>Lớp</label><select id="pbl" onchange="pbChonLop(this.value)">' + d.lop.map(function (x) { return '<option value="' + esc(x.ma) + '"' + (x.ma === lop.ma ? ' selected' : '') + '>' + esc(x.ten) + '</option>'; }).join('') + '</select>';
+  h += '<div class="sub">' + esc(lop.buoi.map(function (b) { return b.thu + ' ' + b.gio; }).join(' · ')) + (lop.san ? ' · ' + esc(lop.san) : '') + '</div>';
+  h += '<label>Ngày học (dd/mm/yyyy)</label><input id="pbn" value="' + esc(P.ngay || pbHom()) + '" inputmode="numeric">';
+  h += '<label>HLV đứng lớp</label>' + d.hlv.map(function (x, i) { return '<div><label style="font-weight:400"><input type="checkbox" class="pbh" value="' + esc(x) + '"' + (lop.hlv.some(function (y) { return Core.noDau(y).split(' ').pop() === Core.noDau(x).split(' ').pop(); }) && i >= 0 ? ' checked' : '') + '> ' + esc(x) + '</label></div>'; }).join('');
+  h += '</div>';
+  if (!lop.hv.length) h += '<div class="note">Lớp này chưa có bé nào trong 1.2 (chị Hoa chưa điền học viên). Có học viên thì danh sách hiện ở đây để bấm trạng thái.</div>';
+  lop.hv.forEach(function (x, i) {
+    h += '<div class="card"><div class="t"><span class="n">' + esc(x.ten) + '</span><span class="sub">' + esc(x.ma) + '</span></div><select class="pbt" data-i="' + i + '">' + d.tt.map(function (t) { return '<option' + (t === 'Có mặt' ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select><input class="pbr" data-i="' + i + '" placeholder="Rèn luyện / nhận xét ngắn (không bắt buộc)"></div>';
+  });
+  if (lop.hv.length) h += '<div class="btns"><button class="btn" onclick="pbLuuDd()">Lưu điểm danh</button></div>';
+  if (P.kq) h += P.kq.ok ? '<div class="ok">' + esc(P.kq.thongBao) + (P.kq.canhBao && P.kq.canhBao.length ? '<br>' + P.kq.canhBao.map(esc).join('<br>') : '') + '</div>' : '<div class="err">' + P.kq.loi.map(esc).join('<br>') + '</div>';
+  return h;
+}
+function pbLuuDd() {
+  var P = st.pb, lop = P.ds.lop.filter(function (x) { return x.ma === P.lopChon; })[0], hv = [], hlv = [];
+  document.querySelectorAll('.pbt').forEach(function (e) { var i = Number(e.getAttribute('data-i')), x = lop.hv[i]; hv.push({ ma: x.ma, ten: x.ten, tt: e.value, rl: (document.querySelector('.pbr[data-i="' + i + '"]') || {}).value || '' }); });
+  document.querySelectorAll('.pbh:checked').forEach(function (e) { hlv.push(e.value); });
+  P.ngay = $('#pbn').value; bao('Đang lưu điểm danh...');
+  call({ act: 'pbDiemDanh', lop: lop.ma, ngay: P.ngay, hlv: hlv, hv: hv }).then(function (r) { P.kq = r; bao(); render(); }).catch(function (e) { bao(); P.kq = { ok: false, loi: [e.message] }; render(); });
+}
+function pbVnd(n) { return Number(n || 0).toLocaleString('vi-VN') + 'đ'; }
+function pbCcView() {
+  var P = st.pb, c = P.cc, h = '';
+  if (!c) return '<div class="empty"><span class="spin"></span> Đang đọc chấm công...</div>';
+  h += '<div class="card"><label>Tháng (mm/yyyy)</label><input id="pbth" value="' + esc(c.thang) + '" inputmode="numeric" onchange="st.pb.thang=this.value;pbTaiCc()"></div>';
+  h += c.tom.map(function (t) { return '<div class="card"><div class="t"><span class="n">' + esc(t.hlv) + '</span><span class="tag grn">' + pbVnd(t.tong) + '</span></div><div class="sub">Đã chốt ' + t.caChot + ' ca = ' + pbVnd(t.tienChot) + (t.cung ? ' · lương cứng ' + pbVnd(t.cung) : '') + '</div>' + (t.caCho ? '<div class="sub">Chờ chốt ' + t.caCho + ' ca = ' + pbVnd(t.tienCho) + ' (chưa tính lương)</div>' : '') + '</div>'; }).join('');
+  if (!c.ds.length) h += '<div class="empty">Tháng ' + esc(c.thang) + ' chưa có ca nào.</div>';
+  c.ds.forEach(function (x) {
+    var ch = /^chốt$/i.test(x.tt);
+    h += '<div class="card"><div class="t"><span class="n">' + esc(x.ngay) + ' · ' + esc(x.lop) + '</span><span class="tag ' + (ch ? 'grn' : 'org') + '">' + esc(x.tt || 'Chờ chốt') + '</span></div><div class="sub">' + esc(x.hlv) + ' · ' + esc(x.gio) + ' · ' + esc(x.sl) + ' bé · ' + pbVnd(x.gia) + '</div>' + (c.leader ? '<div class="btns"><button class="btn" onclick="pbChot(' + x.row + ',\'' + (ch ? 'Chờ chốt' : 'Chốt') + '\')">' + (ch ? 'Bỏ chốt' : 'Chốt ca') + '</button></div>' : '') + '</div>';
+  });
+  h += '<div class="note">' + esc(c.ghiChu) + (c.leader ? '' : ' Bạn chỉ xem được ca của mình; chốt công do quản lý làm.') + '</div>';
+  if (P.kqCc) h += '<div class="' + (P.kqCc.ok ? 'ok' : 'err') + '">' + esc(P.kqCc.ok ? P.kqCc.thongBao : (P.kqCc.loi || []).join(' ')) + '</div>';
+  return h;
+}
+function pbChot(row, tt) { call({ act: 'pbChot', rows: [row], tt: tt }).then(function (r) { st.pb.kqCc = r; pbTaiCc(); }).catch(function (e) { st.pb.kqCc = { ok: false, loi: [e.message] }; render(); }); }
 function loginView() {
   $('#app').innerHTML = '<div class="login"><h2>App Sale' + (FIX ? ' ' + Core.BRANDS[FIX].ten : ' YGroup') + '</h2><p>Đăng nhập bằng tên và mã PIN của bảng điều hành.</p><label>Tên đăng nhập</label><input id="lu" autocapitalize="none" autocomplete="username"><label>Mã PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"><div id="le"></div><div class="btns"><button class="pri" onclick="doLogin()">Đăng nhập</button></div>' + (DEMO ? '<p class="sub">Bản demo: quyen / linh / sep, PIN 123456 (dữ liệu mẫu).</p>' : '') + '</div>';
 }
@@ -4642,7 +4700,7 @@ function doLogin() {
 function pickBrand(me) { st.brand = FIX || Object.keys(me.brands)[0]; }
 function logout() { try { Object.keys(localStorage).forEach(function (k) { if (/^appsale_nho_/.test(k)) localStorage.removeItem(k); }); } catch (e) {} st.ds = null; st.dsTT = null; localStorage.removeItem('appsale_token'); st.me = null; render(); }
 function setBrand(b) { st.brand = b; st.hn = null; st.opt = {}; st.kq = []; st.ds = null; st.dsTT = null; st.tk = null; st.hoanDs = null; st.hoanDa = null; st.hBe = null; st.dl = null; boot(); if (st.tab === 'dldon') setTimeout(dlTai, 0); if (st.tab === 'hieuqua') taiTk(); }
-function setTab(t) { st.tab = t; render(); if (t === 'phieu') taiKho(); if (t === 'giai') giaiInit(); if (t === 'baoluu') taiBl(); if (t === 'hoan') taiHoan(); if (t === 'bldon') taiBlDon(); if (t === 'nldon') nlchTai('NL'); if (t === 'chdon') nlchTai('CH'); if (t === 'dldon') dlTai(); window.scrollTo(0, 0); }
+function setTab(t) { st.tab = t; render(); if (t === 'phieu') taiKho(); if (t === 'giai') giaiInit(); if (t === 'baoluu') taiBl(); if (t === 'hoan') taiHoan(); if (t === 'bldon') taiBlDon(); if (t === 'nldon') nlchTai('NL'); if (t === 'chdon') nlchTai('CH'); if (t === 'dldon') dlTai(); if (t === 'lop') pbTai(); window.scrollTo(0, 0); }
 function refresh() { // cap nhat nen: giu man hinh cu, chi tai lai danh sach Hom nay (tuy chon da co thi khong tai lai)
   if (st.tab === 'hieuqua') { st.tk = null; render(); taiTk(); return; }
   if (!st.opt || !st.hn || DEMO) { st.hn = null; boot(); return; }
