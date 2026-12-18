@@ -5826,11 +5826,22 @@ function muaDoView() {
     nlHtml('m') + '<label>Ghi chú (in lên phiếu, gửi HCNS)</label><textarea id="m_gc" rows="2" placeholder="vd lấy hàng tại cơ sở thứ 7"></textarea>' +
     '<div id="me"></div><div class="btns"><button class="btn pri" onclick="saveMuaDo()">Lưu và lập phiếu thu</button></div>';
 }
-function onMq(v) {
-  var b = $('#m_goi'); if (!b) return; if (!st.ds || v.trim().length < 2) { b.innerHTML = v.trim().length >= 2 && !st.ds ? '<div class="sub">Danh sách khách đang tải, thử lại sau vài giây.</div>' : ''; return; }
-  var l = Core.locDs(st.ds, v, 6); st.mGoi = l;
-  b.innerHTML = l.length ? '<div class="goiy">' + l.map(function (x, i) { return '<div onclick="dienMua(st.mGoi[' + i + '])"><b>' + esc(x.ten) + '</b> <span class="sub">' + esc([x.sdt, x.coSo].filter(Boolean).join(' · ')) + '</span></div>'; }).join('') + '</div>' : '<div class="sub">Không thấy, nhập tay bên dưới.</div>';
+// 18/12/2026: o tim o Phieu mua do / Phieu giai truoc chi tim danh sach khach cua sale (1.26/3.26), be chi co trong 2.26 khong ra. Nay tim them 2.26 ca thuong hieu (timHV).
+function goiTim(v, k, box, chon, phu) {
+  var b = $('#' + box); if (!b) return; var t = v.trim(); clearTimeout(st[k + 'T']); var lan = st[k + 'Seq'] = (st[k + 'Seq'] || 0) + 1;
+  if (t.length < 2) { b.innerHTML = ''; return; }
+  var ve = function (l, xong) { st[k] = l; b.innerHTML = l.length ? '<div class="goiy">' + l.map(function (x, i) { return '<div onclick="' + chon + '(st.' + k + '[' + i + '])"><b>' + esc(x.ten) + '</b> <span class="sub">' + esc(phu(x).filter(Boolean).join(' · ')) + '</span></div>'; }).join('') + (xong ? '' : '<div class="sub">Đang tìm thêm trong 2.26...</div>') + '</div>' : '<div class="sub">' + (xong ? 'Không thấy cả trong danh sách khách và 2.26, nhập tay bên dưới.' : 'Đang tìm trong danh sách khách và 2.26...') + '</div>'; };
+  var l = st.ds ? Core.locDs(st.ds, v, 6) : []; ve(l, false);
+  st[k + 'T'] = setTimeout(function () {
+    call({ act: 'timHV', q: t }).then(function (r) {
+      if (lan !== st[k + 'Seq']) return; var co = {}, kh = function (x) { return Core.noDau(x.ten) + '|' + String(x.sdt || '').replace(/\D/g, '').slice(-9); };
+      l.forEach(function (x) { co[kh(x)] = 1; });
+      (r || []).forEach(function (x) { if (co[kh(x)]) return; co[kh(x)] = 1; if (!x.ngaySinh && x.ns) x.ngaySinh = x.ns; l.push(x); });
+      ve(l.slice(0, 12), true);
+    }).catch(function () { if (lan === st[k + 'Seq']) ve(l, true); });
+  }, 400);
 }
+function onMq(v) { goiTim(v, 'mGoi', 'm_goi', 'dienMua', function (x) { return [x.hv ? x.ma : '', x.sdt, x.coSo, x.hv ? x.tt : '']; }); }
 function dienMua(x) {
   st.mSrc = x; var v = function (id, val) { var e = $('#' + id); if (e) e.value = val || ''; };
   v('m_ten', x.ten); v('m_sdt', x.sdt);
@@ -6300,11 +6311,7 @@ function giaiView() {
 }
 function giaiInit() { if (st.giaiPre) { dienGiai(st.giaiPre); st.giaiPre = null; } }
 function giaiTu(row) { var x = (st.kq || []).filter(function (k) { return k.row === row; })[0]; if (!x) return; st.giaiPre = x; setTab('giai'); }
-function onGq(v) {
-  var b = $('#g_goi'); if (!b) return; if (!st.ds || v.trim().length < 2) { b.innerHTML = v.trim().length >= 2 && !st.ds ? '<div class="sub">Danh sách khách đang tải, thử lại sau vài giây.</div>' : ''; return; }
-  var l = Core.locDs(st.ds, v, 6); st.gGoi = l;
-  b.innerHTML = l.length ? '<div class="goiy">' + l.map(function (x, i) { return '<div onclick="dienGiai(st.gGoi[' + i + '])"><b>' + esc(x.ten) + '</b> <span class="sub">' + esc([x.sdt, x.lop, x.truong].filter(Boolean).join(' · ')) + '</span></div>'; }).join('') + '</div>' : '<div class="sub">Không thấy, nhập tay bên dưới.</div>';
-}
+function onGq(v) { goiTim(v, 'gGoi', 'g_goi', 'dienGiai', function (x) { return [x.sdt, x.lop, x.truong, x.hv ? x.coSo : '']; }); }
 function dienGiai(x) {
   var v = function (id, val) { var e = $('#' + id); if (e) e.value = val || ''; };
   v('g_ten', x.ten); v('g_sdt', x.sdt); var nd = Core.parseDate(String(x.ngaySinh || '')); v('g_ns', nd ? p2(nd.d) + '/' + p2(nd.m) + '/' + nd.y : ''); if ($('#g_ns')) $('#g_ns').placeholder = nd || !x.ngaySinh ? 'ngày/tháng/năm' : 'năm sinh ' + x.ngaySinh + ', không bắt buộc'; v('g_truong', x.truong);
