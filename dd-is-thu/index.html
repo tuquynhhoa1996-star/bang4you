@@ -115,7 +115,14 @@
    Trang Index.html cua app diem danh GAS chay NGUYEN VAN, khong sua ma goi. 13/12/2026. Lui ve: dung link GAS cu. */
 (function () {
   var URL_API = 'https://javis.srv2114540.hstgr.cloud/ext/ygcong/dd';
+  // 22/12/2026: chuc nang chua chay tren may chu (can doc file Drive) -> mo link GAS cu o tab moi, kem phien dang nhap (token la token GAS)
+  var GAS_CU = 'https://script.google.com/macros/s/AKfycbyb64_VRcWGrbqHN7wYlB_N8vJOdom6qzvXUZKvf3bBlgJkDe2xO9THfWkDHVugj2It/exec', CHUYEN_CU = { krCongThang: 'Công và lỗi kèm riêng' };
+  function chuyenCu(fn, args) {
+    try { window.open(GAS_CU + '#tk=' + encodeURIComponent(String(args && args[0] || '')), '_blank'); } catch (x) {}
+    return Promise.reject(new Error('Mục "' + CHUYEN_CU[fn] + '" chưa chạy trên link mới, em đã mở link cũ ở tab mới. Không thấy tab mới thì cho phép cửa sổ bật lên rồi bấm lại.'));
+  }
   function goi(fn, args) {
+    if (CHUYEN_CU[fn]) return chuyenCu(fn, args);
     var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 60000) : 0;
     return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', signal: ac ? ac.signal : undefined })
       .then(function (r) { return r.json().catch(function () { throw new Error('Máy chủ trả về lỗi (' + r.status + '). Bấm lại sau ít phút.'); }); })
