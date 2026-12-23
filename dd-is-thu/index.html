@@ -90,6 +90,14 @@
     background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.45); border-radius:50%; z-index:6; }
   #navVe.an { display:none; } #navVe:active { background:rgba(255,255,255,.35); }
 </style>
+<style>
+/* 23/12/2026: khung cho (skeleton) thay man trang trang luc mo app / doi man */
+@keyframes skAnh{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.sk{display:block;height:14px;border-radius:7px;margin:10px 0;background:linear-gradient(90deg,#e6e9ec 25%,#f3f5f6 37%,#e6e9ec 63%);background-size:200% 100%;animation:skAnh 1.3s ease-in-out infinite}
+.sk.c{height:54px;border-radius:12px}.sk.n{width:55%}.sk.m{width:78%}
+#mCho{padding:14px 12px}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+</style>
 <style>.traDu.canhTra{outline:3px solid #d32f2f;outline-offset:2px;animation:nhapTra 1.2s infinite}@keyframes nhapTra{50%{outline-color:#ffb300}}#anhMat .tb{margin-top:6px}</style>
 </head>
 <body>
@@ -217,12 +225,53 @@ var BK = (function(){
   .bsTt { font-size:13px; color:#4a5a50; margin-top:6px; }
 </style>
 <script>
+// 23/12/2026 (t_09007a478e57): bo nho dem cho lenh DOC + tai san sau dang nhap.
+// Luat an toan: moi lenh GHI (bat ky lenh nao khong nam trong DOC/KHONG_XOA) xoa SACH bo nho dem luc bat dau VA luc xong
+// (ca khi loi), nen sau khi diem danh / gui bao cao khong bao gio hien so cu. Ket qua doc xuyen qua luc ghi thi khong duoc giu lai.
+var DDC = (function(){
+  var DOC = { layLop:45000, layThayDoi:45000, layXinNghiCho:45000, checkInHomNay:30000, layCaKr:45000, krCaSapToi:45000, krLayDon:45000,
+    layLoiCuaToi:60000, layReview:60000, demReviewCho:60000, thongKeCa:60000, layHocVien:25000, layCheckIn:20000, layBeDuKien:45000,
+    tinhTrangSan:45000, trangThaiDiemDanhThat:45000, layKiemTraCs:45000, phieuQllMo:60000 };
+  var KHONG_XOA = { khoiDong:1, gioMay:1, benCongKhai:1, timHocVien:1, phieuQllTim:1, dsTenNs:1, layNhapCa:1, anhChoCuaToi:1,
+    phieuQllHocThuDs:1, lichSuKiemKho:1, krCongThang:1, xuatDiemDanhKr:1, bsHomNay:1, layCatGiam:1 };
+  var M = {}, ver = 0;
+  function sao(x){ return x == null ? x : JSON.parse(JSON.stringify(x)); } // moi noi nhan 1 ban rieng, khong dung chung doi tuong
+  function xoa(){ ver++; M = {}; }
+  function chay(fn, a, thuc){
+    var ttl = DOC[fn];
+    if (!ttl) {
+      if (KHONG_XOA[fn]) return thuc();
+      xoa(); var p = thuc(); p.then(xoa, xoa); return p;
+    }
+    var key = fn + '|' + JSON.stringify(a), h = M[key], now = Date.now();
+    if (h && now - h.t < ttl) return h.p.then(sao);
+    var v = ver, p2 = thuc(), ent = { t: now, p: p2 };
+    M[key] = ent;
+    p2.then(function(){ if (ver !== v && M[key] === ent) delete M[key]; }, function(){ if (M[key] === ent) delete M[key]; });
+    return p2.then(sao);
+  }
+  // Tai san sau dang nhap: toi da `song` lenh cung luc, loi bo qua (man hinh that se tu goi lai neu can)
+  function nap(ds, song, xong){
+    var i = 0, dang = 0; song = song || 2;
+    (function tiep(){
+      if (i >= ds.length && !dang && xong) { var f = xong; xong = null; f(); return; }
+      while (dang < song && i < ds.length) {
+        var d = ds[i++]; dang++;
+        window.goi.apply(null, d).catch(function(){}).then(function(){ dang--; tiep(); });
+      }
+    })();
+  }
+  return { chay: chay, nap: nap, xoa: xoa, dem: function(){ return Object.keys(M).length; } };
+})();
+</script>
+<script>
 var BS = (function(){
   var tk = '', D = null, luc = 0, dang = null, tuy = {}, anh = '', cur = null;
   function el(i){ return document.getElementById(i); }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function chuLoi(x){ var m = String(x && x.message || x); return /HTTP 0|NetworkError|network error|Failed to fetch/i.test(m) ? 'Mạng yếu, chưa kết nối được máy chủ. Kiểm tra 4G/wifi rồi bấm lại.' : m.replace(/^.*HET_PHIEN:\s*/,'').replace(/^(Exception|Error):\s*/,''); }
-  function goi(fn){ var a = [].slice.call(arguments,1); return new Promise(function(ok, loi){ var lan=0; (function chay(){ google.script.run.withSuccessHandler(ok).withFailureHandler(function(x){ var m=String(x && x.message || x); if(/quá nhiều tập lệnh|too many (scripts|simultaneous)|đang bận/i.test(m)){ if(lan<3){ lan++; setTimeout(chay, 4000*lan+Math.floor(Math.random()*2000)); return; } loi(new Error('Máy chủ đang đông người gửi cùng lúc (đã tự thử lại '+lan+' lần). Phần đã nhập vẫn lưu trên máy, chờ 1 phút rồi bấm lại.')); return; } loi(new Error(chuLoi(x))); })[fn].apply(null, a); })(); }); }
+  function goi(fn){ var a = [].slice.call(arguments,1); return DDC.chay(fn, a, function(){ return goi0.apply(null, [fn].concat(a)); }); }
+  function goi0(fn){ var a = [].slice.call(arguments,1); return new Promise(function(ok, loi){ var lan=0; (function chay(){ google.script.run.withSuccessHandler(ok).withFailureHandler(function(x){ var m=String(x && x.message || x); if(/quá nhiều tập lệnh|too many (scripts|simultaneous)|đang bận/i.test(m)){ if(lan<3){ lan++; setTimeout(chay, 4000*lan+Math.floor(Math.random()*2000)); return; } loi(new Error('Máy chủ đang đông người gửi cùng lúc (đã tự thử lại '+lan+' lần). Phần đã nhập vẫn lưu trên máy, chờ 1 phút rồi bấm lại.')); return; } loi(new Error(chuLoi(x))); })[fn].apply(null, a); })(); }); }
   function phut(s){ var m = /(\d{1,2})\s*[:h]\s*(\d{2})/.exec(String(s||'')); return m ? +m[1]*60 + +m[2] : null; }
   function hhmm(p){ return ('0'+Math.floor(p/60)).slice(-2)+':'+('0'+(p%60)).slice(-2); }
 
@@ -410,6 +459,13 @@ var BS = (function(){
   return { mo: mo, tat: tat, tai: tai, taiLai: taiLai, duyet: duyet, nut: nut, panel: panel, panelXin: panelXin, dong: dong, moXin: moXin, docAnh: docAnh, gui: gui, xin: xin, chonCa: chonCa, du: function(){ return D; } };
 })();
 </script>
+
+<!-- 23/12/2026: khung cho luc mo app (co phien thi khong hien o dang nhap) -->
+<section id="mCho" class="an" aria-busy="true" aria-label="Đang tải">
+  <span class="sk m"></span><span class="sk n"></span>
+  <span class="sk c"></span><span class="sk c"></span><span class="sk c"></span>
+  <div class="p" id="choTb" style="margin-top:6px">Đang mở app...</div>
+</section>
 
 <!-- 0. Dang nhap: ten dang nhap + ma PIN cua tung nguoi (Sheet PHAN QUYEN APP DIEM DANH) -->
 <section id="mDn" class="an">
@@ -807,13 +863,15 @@ function datBen(b){ if(!b) return; var r=document.documentElement.style; r.setPr
 var S = { tk:'', nguoi:null, toi:null, ben:null, ns:[], bc:[], bayGio:null, lop:null, hv:[], them:[], nsCa:[], qll:{}, qllNv:null, traDu:'', ngoaiLe:[], ci:{}, td:{} };
 var THU7 = ['CHỦ NHẬT','THỨ 2','THỨ 3','THỨ 4','THỨ 5','THỨ 6','THỨ 7'];
 function $(i){ return document.getElementById(i); }
+function skel(n){ var s=''; for(var i=0;i<n;i++) s+='<span class="sk c"></span>'; return s; } // 23/12/2026 khung cho
 // Moi lenh deu kem token; server bao HET_PHIEN (tai khoan bi khoa, doi PIN, het han) thi dang xuat ngay
 // 03/12/2026 chi Hoa: mang yeu / gio cao diem bao 'HTTP 0' -> tu thu lai toi da 2 lan (3s, 6s). Chi cac lenh an toan khi goi lai
 // (doc du lieu; check-in/out may chu tu chan trung). Lenh ghi khac (gui bao cao...) KHONG tu thu lai.
 var GOI_THU_LAI={dangNhap:1,khoiDong:1,layLop:1,layCaKr:1,layHocVien:1,layCheckIn:1,layKiemTraCs:1,gioMay:1,demReviewCho:1,timHocVien:1};  // 03/12: coachCheckIn/Out khong tu thu lai o day nua, hang doi localStorage lo (hangChay)
 function maySayDong(m){ return /quá nhiều tập lệnh|too many (scripts|simultaneous)|đang bận/i.test(m); }
 function loiMang(m){ return /HTTP 0|NetworkError|network error|Failed to fetch/i.test(m); }
-function goi(fn){ var a=[].slice.call(arguments,1); return new Promise(function(ok,loi){ var lan=0; (function chay(){ google.script.run.withSuccessHandler(ok).withFailureHandler(function(x){
+function goi(fn){ var a=[].slice.call(arguments,1); return DDC.chay(fn, a, function(){ return goiMay.apply(null,[fn].concat(a)); }); } // 23/12/2026: qua bo nho dem DDC (doc co dem, ghi xoa dem)
+function goiMay(fn){ var a=[].slice.call(arguments,1); return new Promise(function(ok,loi){ var lan=0; (function chay(){ google.script.run.withSuccessHandler(ok).withFailureHandler(function(x){
   var m=String(x&&x.message||x);
   if(maySayDong(m) && lan<3){ lan++; if(fn==='guiBaoCao' && window.guiThuLaiHook) window.guiThuLaiHook('dong',lan); setTimeout(chay, 4000*lan+Math.floor(Math.random()*2000)); return; } // 12/12/2026 gio cao diem: may chu chua chay lenh nen goi lai an toan
   if(maySayDong(m)) m='Máy chủ đang đông người gửi cùng lúc (đã tự thử lại '+lan+' lần). Phần đã nhập vẫn lưu trên máy, chờ 1 phút rồi bấm lại.';
@@ -831,6 +889,7 @@ localStorage.removeItem('dd_pin'); // ma PIN chung cu
 S.tk = localStorage.getItem('dd_tk') || '';
 // Mo tu Cong noi bo: link /exec#tk=<token> -> nhan phien do (thay phien cu tren may), xoa token khoi thanh dia chi
 function batDauMay(){ if (S.tk) vao(); else moDangNhap(''); }
+function cho(bat, t){ var m=$('mCho'); if(!m) return; m.classList.toggle('an', !bat); if(bat && t) $('choTb').textContent=t; }
 try { google.script.url.getLocation(function(loc){
   var m = /(?:^|&)tk=([^&]+)/.exec((loc && loc.hash) || '');
   if (m) { S.tk = decodeURIComponent(m[1]); localStorage.setItem('dd_tk', S.tk); try { google.script.history.replace(null, (loc && loc.parameter) || {}, ''); } catch(x) {} }
@@ -840,7 +899,7 @@ try { google.script.url.getLocation(function(loc){
 
 function moDangNhap(thongBao){
   try { NAV.cur = null; NAV.n = 0; NAV.stk = []; NAV.ca = 0; navNut(); } catch(x){}
-  $('mDn').classList.remove('an'); ['mVai','mCoach','mKt','mTk','app','day','nguoiTren'].forEach(function(i){ $(i).classList.add('an'); }); BS.tat(); BK.tat();
+  cho(false); S.daVao=0; $('mDn').classList.remove('an'); ['mVai','mCoach','mKt','mTk','app','day','nguoiTren'].forEach(function(i){ $(i).classList.add('an'); }); BS.tat(); BK.tat();
   tb('pinTb', thongBao?'loi':'', e(thongBao||''));
   goi('benCongKhai').then(function(b){ datBen(b); $('tieuDe').textContent=b.ten+' - Điểm danh ca'; $('dongTren').textContent=b.mon; }).catch(function(){});
 }
@@ -855,16 +914,30 @@ function dangNhapMay(){
     .catch(function(x){ tb('pinTb','loi', e(x.message||x)); }).then(function(){ $('dnNut').disabled=false; });
 }
 function dangXuatMay(thongBao){
-  var t=S.tk; S.tk=''; localStorage.removeItem('dd_tk'); baoCong('');
+  var t=S.tk; S.tk=''; localStorage.removeItem('dd_tk'); localStorage.removeItem('dd_kd'); try{ DDC.xoa(); }catch(x){} baoCong('');
   if(t && !thongBao) google.script.run.dangXuat(t);
   moDangNhap(thongBao);
 }
 
-function vao(){
-  tb('pinTb','tt','Đang tải...'); $('dongTren').textContent='Đang tải...';
-  goi('khoiDong', S.tk).then(function(d){
+// 23/12/2026: tai san sau dang nhap. Dung DUNG tham so ma man hinh se goi, de man do lay thang tu bo nho dem.
+function taiSanDau(d){
+  var ds=[['layLop', S.tk, d.bayGio.ngay]];
+  if(S.ci && S.ci.nv){ ds.push(['checkInHomNay', S.tk, S.ci.nv.ma, S.ci.nv.ten]); ds.push(['layCaKr', S.tk, S.ci.nv.ma, S.ci.nv.ten]); }
+  return ds;
+}
+function taiSanPhu(){ // man hay mo thu hai: bao doi ca / xin nghi, kem rieng. Chay sau khi man dau xong, 1 lenh mot luc.
+  var ng=S.bayGio&&S.bayGio.ngay; if(!ng) return [];
+  return [['layXinNghiCho', S.tk], ['layThayDoi', S.tk, ng], ['krCaSapToi', S.tk], ['krLayDon', S.tk]];
+}
+function homNayMay(){ var d=new Date(), p=function(n){ return ('0'+n).slice(-2); }; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+function kdDoc(){ // ban khoiDong luu tren may: cung phien, cung ngay (theo lich may), duoi 12 tieng
+  try{ var o=JSON.parse(localStorage.getItem('dd_kd')||'null');
+    if(o && o.tk===S.tk && o.d && o.d.bayGio && o.d.nguoi && o.d.bayGio.ngay===homNayMay() && Date.now()-o.luc<43200000) return o.d; }catch(x){}
+  return null;
+}
+function vaoNap(d){
     baoCong(S.tk);
-    S.ben=d; S.ns=d.nhanSu; S.bc=d.baoCao; S.bayGio=d.bayGio; S.nguoi=d.nguoi; S.toi=d.toi; setTimeout(function(){ hangHien(); hangChay(); anhDoiChieu(); loiDem(); },1200);
+    S.ben=d; S.ns=d.nhanSu; S.bc=d.baoCao; S.bayGio=d.bayGio; S.nguoi=d.nguoi; S.toi=d.toi; if(!S.daVao) setTimeout(function(){ hangHien(); hangChay(); anhDoiChieu(); loiDem(); },1200); S.daVao=1; cho(false);
     $('mDn').classList.add('an'); $('nguoiTren').classList.remove('an');
     $('tenTren').textContent = d.nguoi.ten+' ('+d.nguoi.u+', '+d.nguoi.quyen+')';
     $('linkLich').href = d.link+'?trang=lich';
@@ -883,11 +956,34 @@ function vao(){
     $('btTt').classList.toggle('an', !(d.nguoi.quyen==='TCS'||d.nguoi.quyen==='HCNS'||d.nguoi.quyen==='QUANLY'));
     [].forEach.call(document.querySelectorAll('.btPq'), function(b){ b.classList.toggle('an', d.nguoi.quyen!=='QLL'); });
     S.kt = null; [].forEach.call(document.querySelectorAll('.btKt'), function(b){ b.classList.toggle('an', !laVung()); });
+    DDC.nap(taiSanDau(d), 2, function(){ DDC.nap(taiSanPhu(), 1); });
     goi('demReviewCho', S.tk).then(function(r){ $('rvDem').textContent = r.cho ? '('+r.cho+' việc chờ'+(r.qua?', '+r.qua+' quá hạn':'')+')' : ''; }).catch(function(){});
     cheDo(d.nguoi.diemDanh ? (localStorage.getItem(k('vai')) || '') : 'coach');
     BK.mo(S.tk, d.ma); // 10/12/2026 nut sang lich ben kia
     BS.mo(S.tk, { sau: function(){ if(NAV.cur==='coach') ciXemHomNay(); } }); // 10/12/2026 nhac check-out, don ve som
-  }).catch(function(x){ if(S.tk){ $('mDn').classList.remove('an'); tb('pinTb','loi', e(x.message||x)+' <a href="#" onclick="vao();return false">Thử lại</a>'); } });
+}
+// May chu tra ban that sau khi da ve bang ban luu: chi cap nhat so lieu, doi quyen / doi ngay thi ve lai ca man hinh
+function vaoCapNhat(d){
+  var cu=S.nguoi||{}, ngCu=S.bayGio&&S.bayGio.ngay;
+  if(cu.quyen!==d.nguoi.quyen || !!cu.diemDanh!==!!d.nguoi.diemDanh || ngCu!==d.bayGio.ngay){ vaoNap(d); return; }
+  S.ben=d; S.ns=d.nhanSu; S.bc=d.baoCao; S.bayGio=d.bayGio; S.nguoi=d.nguoi; S.toi=d.toi;
+  $('tenTren').textContent = d.nguoi.ten+' ('+d.nguoi.u+', '+d.nguoi.quyen+')';
+  $('linkLich').href = d.link+'?trang=lich'; datBen(d);
+  $('dongTren').textContent = 'Hôm nay '+d.bayGio.thu.toLowerCase()+', '+d.bayGio.ngay.split('-').reverse().join('/')+' · '+d.mon;
+  var v=$('lopKhac').value; $('lopKhac').innerHTML = '<option value="">- Chọn lớp từ DANH MỤC LỚP -</option>'+d.danhMuc.map(function(m,i){ return '<option value="'+i+'">'+e(m.ma)+' ('+e(m.gio)+')</option>'; }).join(''); $('lopKhac').value=v;
+}
+function vao(){
+  var kd=kdDoc();
+  if(kd){ try{ vaoNap(kd); }catch(x){ S.daVao=0; kd=null; } }
+  if(!kd){ cho(true,'Đang mở app...'); tb('pinTb','tt','Đang tải...'); $('dongTren').textContent='Đang tải...'; }
+  goi('khoiDong', S.tk).then(function(d){
+    dat('dd_kd', {tk:S.tk, luc:Date.now(), d:d});
+    if(S.daVao) vaoCapNhat(d); else vaoNap(d);
+  }).catch(function(x){
+    if(!S.tk) return;
+    if(S.daVao){ $('dongTren').textContent += ' · chưa cập nhật được, đang dùng dữ liệu đã lưu'; return; }
+    cho(false); $('mDn').classList.remove('an'); tb('pinTb','loi', e(x.message||x)+' <a href="#" onclick="vao();return false">Thử lại</a>');
+  });
 }
 
 // ================= 17/11/2026: Review hoc thu + trang thai diem danh that =================
@@ -1550,7 +1646,7 @@ function cgGui(){
 
 // ================= COACH tu check-in =================
 function ciTaiLop(){
-  ciVeChon(); $('ciKbc').innerHTML=''; tb('ciTb','tt','Đang đọc lịch hôm nay...');
+  ciVeChon(); $('ciKbc').innerHTML=''; $('ciLop').innerHTML=skel(3); tb('ciTb','tt','Đang đọc lịch hôm nay...');
   goi('layLop', S.tk, S.bayGio.ngay).then(function(d){
     if(!d.trongTuan && (d.lop||[]).some(function(l){return /^LỊCH TUẦN CŨ/.test(l.nguon||'');})) tb('ciTb','loi','LỊCH TUẦN chưa sang tuần mới, app tạm hiện lớp theo lịch tuần trước. Cứ check-in lớp mình thực dạy, báo HCNS nhập lịch tuần mới.'); else tb('ciTb','',''); /* 30/11/2026 */
     S.ci.ds = d.lop; S.ci.dsKr = [];
@@ -1838,7 +1934,7 @@ setInterval(function(){ hangChay(); }, 20000);
 // ================= QLL: chon ngay + lop-ca =================
 function taiLop(){
   S.ngay=$('ngay').value || S.bayGio.ngay;
-  $('phanCa').classList.add('an'); $('day').classList.add('an'); NAV.ca = 0; $('dsLop').innerHTML=''; $('lopKbc').innerHTML=''; tb('lopTb','tt','Đang đọc lịch...');
+  $('phanCa').classList.add('an'); $('day').classList.add('an'); NAV.ca = 0; $('dsLop').innerHTML=skel(3); $('lopKbc').innerHTML=''; tb('lopTb','tt','Đang đọc lịch...');
   goi('layLop', S.tk, S.ngay).then(function(d){
     S.dsLop=d.lop;
     var tuanCu=!d.trongTuan && (d.lop||[]).some(function(l){return /^LỊCH SỬ/.test(l.nguon||'');});
@@ -1899,7 +1995,7 @@ function moCa(lop, tuMoLai){
       var m={}; (nhap.hv||[]).forEach(function(x){ m[x.k]=x; });
       S.hv.forEach(function(h){ var x=m[h.tab+'#'+h.row]; if(x){ h.coMat=x.coMat; h.goi=x.goi; h.lyDo=x.lyDo; h.ghiChu=x.ghiChu; h.tt=x.tt||''; } });
       if(nhap.qllNv) S.qllNv=nhap.qllNv;
-      S.coQll=nhap.coQll?1:0; S.khongQll=nhap.khongQll?1:0;
+      S.coQll=nhap.coQll?1:0; S.khongQll=nhap.khongQll||0;
       $('qllGhiChu').value=nhap.qllGhiChu||''; $('ghiChu').value=nhap.ghiChu||''; $('nhanXet').value=nhap.nhanXet||'';
       S.bc.forEach(function(b){ var o=$('bc_'+b[1]); o.value=(nhap.bc||{})[b[1]]||''; o.dataset.tu=(nhap.bcTay||{})[b[1]]?'0':'1'; }); szNap();
     } else {
@@ -1947,7 +2043,7 @@ function luu(){
   // 06/11/2026: anh da len Drive (co link) thi khong luu ban base64 nua
   var q=JSON.parse(JSON.stringify(S.qll||{})); if(q.selfieUrl) delete q.selfie;
   var ns=S.nsCa.map(function(h){ var c=JSON.parse(JSON.stringify(h)); if(c.anhUrl) delete c.anh; if(c.anhVeUrl) delete c.anhVe; return c; });
-  var x={ ban:2, id:S.id, lopMa:S.lop.ma, qll:q, qllNv:S.qllNv, coQll:S.coQll?1:0, khongQll:S.khongQll?1:0, qllGhiChu:$('qllGhiChu').value, nsCa:ns, them:S.them, ghiChu:$('ghiChu').value, nhanXet:$('nhanXet').value, bc:bc, bcTay:tay,
+  var x={ ban:2, id:S.id, lopMa:S.lop.ma, qll:q, qllNv:S.qllNv, coQll:S.coQll?1:0, khongQll:S.khongQll||0, qllGhiChu:$('qllGhiChu').value, nsCa:ns, them:S.them, ghiChu:$('ghiChu').value, nhanXet:$('nhanXet').value, bc:bc, bcTay:tay,
     traDu:S.traDu, ngoaiLe:S.ngoaiLe, hv:S.hv.map(function(h){ return {k:h.tab+'#'+h.row, ten:h.ten, coMat:h.coMat, goi:h.goi, lyDo:h.lyDo, ghiChu:h.ghiChu, tt:h.tt||''}; }) };
   S.nhapX=x;
   if(!dat(khoaCa(), x)){ // het cho luu tren may (anh chua tai len duoc): luu ban khong anh
@@ -2121,21 +2217,22 @@ function lichTrongQll(){ var l=S.lop; return !!l && /^LỊCH (TUẦN|SỬ)/.test
 function caGuiBu(){ var bg=S.bayGioLop||S.bayGio||{}; return !!bg.ngay && S.ngay<bg.ngay; }
 // '' = muc 2 bat buoc; 'tick' = HCNS tick khi gui bu; 'lich' = lich de trong QLL va khong ai dien muc 2
 function kqll(){
-  if(S.khongQll && laQl() && caGuiBu()) return 'tick';
   var q=S.qll||{};
+  // 23/12/2026: HCNS/QUANLY gui bu ma muc 2 trong (khong gio den, khong anh) thi mac dinh la ca khong co QLL; bo tick (S.khongQll=2) thi lai bat muc 2
+  if(laQl() && caGuiBu() && S.khongQll!==2 && (S.khongQll || !(q.den||q.selfie||q.selfieUrl))) return 'tick';
   return lichTrongQll() && !S.coQll && !(q.den||q.selfie||q.selfieUrl) ? 'lich' : '';
 }
 function veKqll(){
   var o=$('kqllTb'); if(!o||!S.lop) return;
   var kq=kqll(), h='';
-  if(laQl() && caGuiBu()) h+='<label style="display:flex;align-items:center;gap:10px;padding:12px;border:2px solid #e0a800;border-radius:10px;margin:0 0 8px;font-weight:700"><input id="tickKq" type="checkbox" style="width:24px;height:24px;flex:none;margin:0" '+(S.khongQll?'checked':'')+' onchange="tickKhongQll(this.checked)"><span>Ca này không có QLL</span></label>';
+  if(laQl() && caGuiBu()) h+='<label style="display:flex;align-items:center;gap:10px;padding:12px;border:2px solid #e0a800;border-radius:10px;margin:0 0 8px;font-weight:700"><input id="tickKq" type="checkbox" style="width:24px;height:24px;flex:none;margin:0" '+(kq==='tick'?'checked':'')+' onchange="tickKhongQll(this.checked)"><span>Ca này không có QLL</span></label>';
   if(kq==='tick') h+='<div class="tb tt">Không cần tên, giờ, ảnh QLL. Ca này không tính công QLL.</div>';
   else if(kq==='lich') h+='<div class="tb tt"><b>Lịch không phân QLL cho ca này.</b> Bỏ qua mục 2, làm tiếp rồi gửi báo cáo như thường.</div><button class="phu" style="width:100%;margin-top:8px" onclick="doiCoQll(1)">Tôi làm QLL ca này (điền để tính công)</button>';
   else if(lichTrongQll()) h+='<button class="phu" style="width:100%;margin:0 0 8px" onclick="doiCoQll(0)">Ca này không có QLL, bỏ mục 2</button>';
   o.innerHTML=h;
   $('qllPhan').classList.toggle('an', !!kq); $('qllPhanGc').classList.toggle('an', !!kq);
 }
-function tickKhongQll(v){ S.khongQll=v?1:0; veKqll(); luu(); goiYBaoCao(); dongBoNhap(true); }
+function tickKhongQll(v){ S.khongQll=v?1:2; veKqll(); luu(); goiYBaoCao(); dongBoNhap(true); }
 function doiCoQll(v){
   if(!v && (S.qll.den||S.qll.selfie||S.qll.selfieUrl) && !confirm('Bỏ giờ và ảnh QLL đã ghi ở ca này?')) return;
   S.coQll=v?1:0; if(!v) S.qll={}; veQll(); veQllChon(); luu(); goiYBaoCao(); dongBoNhap(true);
