@@ -6190,10 +6190,17 @@ function goiTim(v, k, box, chon, phu) {
   }, 400);
 }
 function onMq(v) { goiTim(v, 'mGoi', 'm_goi', 'dienMua', function (x) { return [x.hv ? x.ma : '', x.sdt, x.coSo, x.hv ? x.tt : '']; }); }
+// 23/12/2026: ten co so cua be (tab 2.26, vd 'ĐH VINH') -> ten trong danh sach chon cua app (vd 'Đại Học Vinh'). Khong khop thi tra ''.
+function csChuan(cs) {
+  var l = (st.opt && st.opt.coSo) || [], t = String(cs || '').trim(); if (!t) return '';
+  for (var i = 0; i < l.length; i++) if (Core.N(l[i]) === Core.N(t)) return l[i];
+  return Core.csKhop(t, l) || '';
+}
 function dienMua(x) {
   st.mSrc = x; var v = function (id, val) { var e = $('#' + id); if (e) e.value = val || ''; };
   v('m_ten', x.ten); v('m_sdt', x.sdt);
-  var c = $('#m_cs'); if (c && x.coSo) { if (![].some.call(c.options, function (o) { return Core.N(o.value) === Core.N(x.coSo) && (c.value = o.value); })) { var op = document.createElement('option'); op.textContent = x.coSo; c.appendChild(op); c.value = x.coSo; } }
+  // 23/12/2026 (t_3bbba6da5cc1): tab 2.26 ghi 'ĐH VINH', danh sách chọn ghi 'Đại Học Vinh' -> trước thêm ô chọn lạ rồi bị chặn 'không có trong danh sách cơ sở'. Nay quy về tên trong danh sách (Core.csKhop); không khớp được thì để trống cho sale chọn.
+  var c = $('#m_cs'); if (c && x.coSo) { var kc = csChuan(x.coSo); if (kc) c.value = kc; else { c.value = ''; if ($('#me')) $('#me').innerHTML = '<div class="err">Cơ sở của bé trong file 2.26 là "' + esc(x.coSo) + '", chưa khớp tên nào trong danh sách. Chọn cơ sở ở ô Cơ sở bên dưới.</div>'; } }
   var s = $('#m_sale'); if (s && x.sale) [].some.call(s.options, function (o) { return Core.sameSale(o.value, x.sale) && (s.value = o.value); });
   if ($('#m_goi')) $('#m_goi').innerHTML = ''; if ($('#m_q')) $('#m_q').value = '';
 }
@@ -6238,7 +6245,7 @@ function chonBS(x) {
 function saveBoSung(daXem) {
   var g = function (i) { var e = $('#' + i); return e ? e.value.trim() : ''; }, x = st.bsBe || {}, nl = g('bs_nl').replace(/\s+/g, ' '), eb = $('#bs_e');
   if (nl) { try { localStorage.setItem(hlKey(), nl); } catch (e) {} }
-  var f = { ten: x.ten || '', sdt: x.sdt || '', coSo: x.coSo || '', ngaySinh: x.ngaySinh || x.ns || '', lop: x.lop || '', truong: x.truong || '', sale: g('bs_sale') || x.sale || '',
+  var f = { ten: x.ten || '', sdt: x.sdt || '', coSo: csChuan(x.coSo) || x.coSo || '', ngaySinh: x.ngaySinh || x.ns || '', lop: x.lop || '', truong: x.truong || '', sale: g('bs_sale') || x.sale || '',
     soTien: g('bs_st'), ngayTien: dmy(g('bs_nt')), hinhThucTien: g('bs_hinh'), lyDo: g('bs_ly'), bill: g('bs_bill'), nguoiLap: nl, ghiChu: g('bs_gc') };
   if (!daXem) {
     if (!x.ten) { eb.innerHTML = '<div class="err">Chọn bé ở ô tìm trước (gõ tên hoặc SĐT rồi bấm vào bé đúng).</div>'; return; }
@@ -6325,7 +6332,7 @@ function saveTraDo() {
   var tong = f.lines.reduce(function (a, l) { return a + (Core.soTien(l.tien) || 0); }, 0);
   if (!confirm('Gửi phiếu trả đồ cho ' + x.ten + '?\nSố tiền trả lại: ' + Core.tien(tong) + 'đ (' + f.traBang + ')\nPhiếu chờ chị Hoa duyệt, chưa trừ doanh thu cho tới khi kế toán trả tiền.')) return;
   $('#td_e').innerHTML = '<div class="spin">Đang gửi...</div>';
-  call({ act: 'traDoLap', ten: x.ten, sdt: x.sdt, coSo: x.coSo || '', f: f }).then(function (r) {
+  call({ act: 'traDoLap', ten: x.ten, sdt: x.sdt, coSo: csChuan(x.coSo) || x.coSo || '', f: f }).then(function (r) {
     if (!r.ok) { $('#td_e').innerHTML = [].concat(r.loi).map(function (m) { return '<div class="err">' + esc(m) + '</div>'; }).join(''); return; }
     if (!r.thu || DEMO) st.hoanDs = [r.phieu].concat(st.hoanDs || []);
     huyTraDo(); $('#td_kq').innerHTML = '<div class="ok">' + esc(r.thongBao || 'Đã gửi phiếu trả đồ.') + '</div>' + hoanCard(r.phieu); window.scrollTo(0, 0);
