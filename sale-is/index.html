@@ -20,7 +20,7 @@ h3 em{font-style:normal;background:#0b3d91;color:#fff;border-radius:10px;padding
 .card .t{display:flex;justify-content:space-between;gap:8px}.card .n{font-weight:700}
 .tag{display:inline-block;background:#e8efff;color:#0b3d91;border-radius:6px;padding:1px 7px;font-size:12px;margin-top:3px}
 .tag.red{background:#ffe6e3;color:#a1261b}.dg{display:inline-block;border-radius:12px;padding:2px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:1px;white-space:nowrap}.dg.nong{background:#ffe1dc;color:#b3261e}.dg.am{background:#ffefc2;color:#8a5a00}.dg.lanh{background:#dcebff;color:#1d4f91}.dbar{margin:0 0 8px}.dbar .locs{padding-bottom:4px}.dct{font-size:12.5px;color:#334;background:#f4f6fa;border-radius:9px;padding:8px 10px;margin:2px 0 8px}.dct table{border-collapse:collapse;width:100%}.dct td{padding:2px 4px;border-bottom:1px solid #e3e7ee;vertical-align:top}.tag.grn{background:#e2f6e8;color:#14703a}
-.sub{color:#556;font-size:13px;margin-top:2px}.ls126{margin-top:6px;font-size:12px;color:#556}.ls126 summary{cursor:pointer;padding:4px 0}.note{color:#667;font-size:12px;margin-top:4px;white-space:pre-wrap}
+.sub{color:#556;font-size:13px;margin-top:2px}.lsk{margin-top:6px;font-size:12px;color:#556}.lsk summary{cursor:pointer;padding:4px 0;font-weight:600}.lskr{opacity:.55;border-top:1px dashed #cbd;padding:4px 0}.ls126{margin-top:6px;font-size:12px;color:#556}.ls126 summary{cursor:pointer;padding:4px 0}.note{color:#667;font-size:12px;margin-top:4px;white-space:pre-wrap}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.btns>*{min-width:28%}
 .btns a,.btns button,.btn{flex:1;text-align:center;padding:9px 6px;border-radius:9px;border:1px solid #cfd6e2;background:#fff;color:#0b3d91;font-weight:600;text-decoration:none;font-size:14px}
 .btn.pri,.btns .pri{background:#0b3d91;color:#fff;border-color:#0b3d91}
@@ -631,9 +631,31 @@ var Core = (function () {
   // chi hien 1 the hoc vien 3.26; lich su 1.26 thu thanh 1 dong nho (x.ls126). Chi doi hien thi, khong sua du lieu.
   function khoaTen(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ''); }
   function tapSdt(x) { var l = (x.sdts && x.sdts.length ? x.sdts.map(function (p) { return p.sdt; }) : [x.sdt]), o = {}; l.forEach(function (p) { var n = C.normPhone(p || ''); if (n) o[n] = 1; }); return o; }
+  // 24/12/2026 co Nga (chi Hoa duyet): moi be (cung ten + SDT) chi 1 the 3.26 = dong cuoi (khoa moi nhat); cac dong cu vao y.lsKhoa (nut Xem lich su). Chi doi hien thi.
+  function rowKhoa(x) { return Number(x && x.row) || 0; }
+  function gopKhoa326(list) {
+    var gr = [], dropK = {};
+    list.forEach(function (x, i) {
+      if (!x.tt) return; x.lsKhoa = null; var kt = khoaTen(x.ten); if (!kt) return; var sx = tapSdt(x);
+      for (var g = 0; g < gr.length; g++) {
+        if (gr[g].kt !== kt || !Object.keys(sx).some(function (p) { return gr[g].sd[p]; })) continue;
+        gr[g].m.push(i); Object.keys(sx).forEach(function (p) { gr[g].sd[p] = 1; }); return;
+      }
+      gr.push({ kt: kt, sd: sx, m: [i] });
+    });
+    gr.forEach(function (g) {
+      if (g.m.length < 2) return; var best = g.m[0];
+      g.m.forEach(function (i) { if (rowKhoa(list[i]) > rowKhoa(list[best])) best = i; });
+      var rep = list[best], cu = [];
+      g.m.forEach(function (i) { if (i === best) return; dropK[i] = 1; if (rowKhoa(list[i]) !== rowKhoa(rep)) cu.push(list[i]); });
+      cu.sort(function (a, b) { return rowKhoa(b) - rowKhoa(a); });
+      if (cu.length) rep.lsKhoa = cu;
+    });
+    return list.filter(function (x, i) { return !dropK[i]; });
+  }
   C.gopKq = function (list) {
-    list = list || []; var tt = list.filter(function (x) { return x.tt; });
-    if (!tt.length) return list;
+    list = list || []; if (!list.some(function (x) { return x.tt; })) return list;
+    list = gopKhoa326(list); var tt = list.filter(function (x) { return x.tt; });
     var drop = {}; tt.forEach(function (y) { y.ls126 = null; });
     list.forEach(function (x, i) {
       if (x.tt || x.khac || !/^đã thành công/i.test(T(x.chot))) return;
@@ -4827,6 +4849,14 @@ function taiDs() { // tai ca danh sach khach (1 lan, nen) de o tim kiem ra ngay
 }
 function timMay(v) { return Core.locDs(st.ds, v, 30).concat(st.dsTT ? Core.locDs(st.dsTT, v, 20) : []); }
 function ttTim(n) { return (st.hn && st.hn.taiTuc || []).concat(st.hn && st.hn.baoLuu || [], st.dsTT || [], st.kq || []).filter(function (k) { return k.tt && k.row === n; })[0]; }
+// 24/12/2026: cac khoa 3.26 cu cua be (da gop vao the khoa moi nhat), gap trong nut, hien mo, khong gan nhan Qua han
+function lsKhoaHtml(x) {
+  if (!x.lsKhoa || !x.lsKhoa.length) return '';
+  return '<details class="lsk"><summary>Xem lịch sử (' + x.lsKhoa.length + ')</summary>' + x.lsKhoa.map(function (o) {
+    var t = [o.khoa, o.bd ? 'từ ' + o.bd : '', o.han ? 'hạn ' + o.han : '', o.soTien ? 'thu ' + o.soTien + (o.ngayTien ? ' ngày ' + o.ngayTien : '') : '', o.chot, o.trangThai].filter(Boolean).join(' · ');
+    return '<div class="lskr">' + esc(t || 'Khoá cũ') + (o.note ? '<div class="note">' + esc(o.note) + '</div>' : '') + '</div>';
+  }).join('') + '</details>';
+}
 function ls126Html(x) {
   if (!x.ls126 || !x.ls126.length) return '';
   return x.ls126.map(function (o) {
@@ -4834,7 +4864,7 @@ function ls126Html(x) {
     return '<details class="ls126"><summary>' + esc(t.replace(/\s+·/, ' ·')) + '</summary><div class="note">' + esc(o.note || '(không có ghi chú)') + '</div></details>';
   }).join('');
 }
-function kqCard(x) { if (x.tt) { if (!x._lb) { x._lb = 1; x.lyDo = 'Học viên 3.26 · ' + x.lyDo + (x.trangThai ? ' · ' + x.trangThai : ''); } var h = card(x, 'tt'); return x.ls126 ? h.replace(/<\/div>$/, ls126Html(x) + '</div>') : h; } x.lyDo = [x.hocThu, x.chot].filter(Boolean).join(' · ') || 'Chưa có trạng thái'; return card(x, 'k'); }
+function kqCard(x) { if (x.tt) { if (!x._lb) { x._lb = 1; x.lyDo = 'Học viên 3.26 · ' + x.lyDo + (x.trangThai ? ' · ' + x.trangThai : ''); } var h = card(x, 'tt'), ex = ls126Html(x) + lsKhoaHtml(x); return ex ? h.replace(/<\/div>$/, ex + '</div>') : h; } x.lyDo = [x.hocThu, x.chot].filter(Boolean).join(' · ') || 'Chưa có trạng thái'; return card(x, 'k'); }
 function boot() {
   try { st.loc = localStorage.getItem(locKey()) || ''; } catch (e) { st.loc = ''; }
   $('#app').innerHTML = '<div class="spin">Đang tải...</div>';
