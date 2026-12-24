@@ -78,7 +78,8 @@ function ve(kq) {
     if (a) {
       var tk = ls('cong_app_' + n), hash = tk ? '#tk=' + encodeURIComponent(tk) : '';
       // 31/10/2026: mo app qua trang cung ten mien (nhung iframe), khong mo thang script.google.com (loi "Khong the mo tep" khi may co nhieu tai khoan Google)
-      h += nut(APP[n].dd + hash, a.diemDanh ? 'Điểm danh ca / Check-in' : 'Check-in buổi dạy', true);
+      // 24/12/2026: app IS chay tren may chu YG, tu giu phien rieng (dd_tk); khong gan #tk cua ban GAS cu vi se bi tu choi (HET_PHIEN) va thoat tai khoan
+      h += nut(APP[n].dd + (n === 'IS' ? '' : hash), a.diemDanh ? 'Điểm danh ca / Check-in' : 'Check-in buổi dạy', true);
       h += nut(APP[n].lich + hash, 'Lịch của tôi');
     }
     BANG[n].forEach(function (x) {
