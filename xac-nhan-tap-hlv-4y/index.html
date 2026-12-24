@@ -12,7 +12,7 @@ input[type=text],textarea{width:100%;padding:12px;border:1.5px solid #cfdcd3;bor
 textarea{min-height:80px;resize:vertical}
 .op label{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid #cfdcd3;border-radius:10px;margin-bottom:8px;font-size:16px;cursor:pointer}
 .op label.on{border-color:#0b6b3a;background:#e6f3ea;font-weight:700}.op input{width:20px;height:20px;accent-color:#0b6b3a}
-#ldw{display:none}
+.bb{background:#fff4e5;border-left:5px solid #e67e22;border-radius:12px;padding:14px 16px;margin-top:14px;font-size:15px;line-height:1.55}.bb b{color:#b8540a}.yn{background:#fff;border-radius:16px;padding:16px 18px;margin-top:14px;box-shadow:0 2px 10px rgba(0,0,0,.05);font-size:15px;line-height:1.55}.yn h2{margin:0 0 8px;font-size:17px;color:#0b6b3a}.yn ul{margin:4px 0 10px;padding-left:20px}.yn li{margin:4px 0}.gc{font-size:13.5px;color:#5b6b61;margin-top:6px}
 button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:#0b6b3a;color:#fff;font-size:17px;font-weight:700}
 button:disabled{opacity:.6}.msg{margin-top:12px;font-size:15px}.msg.er{color:#c0392b}.msg.ok{color:#0b6b3a}
 </style></head><body><div class="w">
@@ -20,19 +20,29 @@ button:disabled{opacity:.6}.msg{margin-top:12px;font-size:15px}.msg.er{color:#c0
 <p>🕔 <b>5h30 - 7h30, Chủ nhật 27/12/2026</b> (thay buổi Thứ Sáu 25/12 đã huỷ)</p>
 <p>👨‍🏫 Hướng dẫn: Thầy Lê Quốc Ý và Thầy Lê Mạnh Hùng</p>
 <p class="k">⏰ Các thầy xác nhận trước <b>12h00 trưa Thứ Bảy 26/12/2026</b>. Gửi lại lần nữa nếu cần đổi ý, hệ thống ghi theo lần gửi sau cùng.</p></div>
+<div class="bb">⚠️ <b>Buổi tập BẮT BUỘC với tất cả HLV 4YOUSPORT.</b> Thầy nào không thể tham gia phải ghi rõ lý do để Ban chuyên môn nắm và sắp xếp buổi bổ sung.</div>
+<div class="yn"><h2>🎯 Mục tiêu buổi tập</h2><ul>
+<li>Thống nhất một cách dạy chung cho mọi lớp 4YOU, để học sinh ở cơ sở nào cũng được học cùng một chuẩn.</li>
+<li>Các thầy được trực tiếp thầy Ý và thầy Hùng hướng dẫn, sửa bài ngay trên sân.</li>
+<li>Cập nhật bài tập, cách tổ chức buổi học mới để áp dụng ngay sau buổi tập.</li></ul>
+<h2>💡 Vì sao các thầy nên đi</h2><ul>
+<li>Nâng chuyên môn của chính mình: buổi học có giá trị, trực tiếp từ người hướng dẫn giàu kinh nghiệm.</li>
+<li>Phụ huynh nhìn vào chất lượng buổi dạy của từng thầy. Thầy dạy chuẩn và đồng đều thì học sinh tiến bộ, phụ huynh tin tưởng cho con học tiếp.</li>
+<li>Là căn cứ đánh giá, xếp loại và phát triển HLV của công ty.</li></ul>
+<h2>❤️ Ý nghĩa</h2><p style="margin:4px 0">Đội ngũ HLV mạnh là nền tảng của 4YOUSPORT. Một buổi sáng Chủ nhật đầu tư cho chuyên môn là đầu tư cho chính các thầy và cho học sinh.</p></div>
 <form class="c" id="f" autocomplete="on">
 <label class="t">Họ tên <span class="req">*</span></label><input type="text" id="ten" maxlength="60" autocomplete="name">
 <label class="t">Cơ sở đang dạy <span class="req">*</span></label><input type="text" id="cs" maxlength="80" placeholder="Ví dụ: Kim Đồng">
 <label class="t">Thầy có tham gia không? <span class="req">*</span></label>
 <div class="op"><label><input type="radio" name="tg" value="Tham gia">✅ Tham gia</label><label><input type="radio" name="tg" value="Không tham gia">❌ Không tham gia</label></div>
-<div id="ldw"><label class="t">Lý do không tham gia <span class="req">*</span></label><textarea id="ld" maxlength="300"></textarea></div>
+<div id="ldw"><label class="t">Lý do (bắt buộc nếu không tham gia)</label><textarea id="ld" maxlength="300" placeholder="Thầy không tham gia thì ghi rõ lý do. Tham gia thì có thể ghi lời nhắn, câu hỏi muốn được hướng dẫn."></textarea><div class="gc">Thầy chọn Không tham gia mà để trống lý do thì hệ thống không nhận.</div></div>
 <div class="msg" id="m"></div>
 <button type="submit" id="bt">Gửi xác nhận</button></form></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbw1KDGE5d9ETrXz26duzLATvTkeMTXMfa35zzHpa0xDItOb0dZDRVmxeMN1SVT8FaZw/exec';
 const $=s=>document.querySelector(s);
 const tg=()=>{const x=document.querySelector('input[name="tg"]:checked');return x?x.value:''};
-document.querySelectorAll('.op input').forEach(i=>i.addEventListener('change',()=>{document.querySelectorAll('.op label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));$('#ldw').style.display=tg()==='Không tham gia'?'block':'none';}));
+document.querySelectorAll('.op input').forEach(i=>i.addEventListener('change',()=>{document.querySelectorAll('.op label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));}));
 const msg=(t,ok)=>{const m=$('#m');m.className='msg '+(ok?'ok':'er');m.textContent=t;};
 $('#f').addEventListener('submit',async e=>{e.preventDefault();
   const d={br:'xn',ten:$('#ten').value.trim(),cs:$('#cs').value.trim(),tg:tg(),ld:$('#ld').value.trim()};
@@ -40,7 +50,7 @@ $('#f').addEventListener('submit',async e=>{e.preventDefault();
   if(d.cs.length<2) return msg('Thầy ghi cơ sở đang dạy nhé.');
   if(!d.tg) return msg('Thầy chọn Tham gia hoặc Không tham gia nhé.');
   if(d.tg==='Không tham gia'&&d.ld.length<3) return msg('Thầy ghi lý do không tham gia giúp nhé.');
-  if(d.tg==='Tham gia') d.ld='';
+  
   const b=$('#bt');b.disabled=true;b.textContent='Đang gửi...';
   try{const r=await (await fetch(API,{method:'POST',body:JSON.stringify({ks:d}),redirect:'follow',credentials:'omit'})).json();
     if(r.ok){$('#f').innerHTML='<h2 style="color:#0b6b3a">Đã ghi nhận, cảm ơn thầy! ❤️</h2><p style="font-size:16px;line-height:1.6">'+d.ten.replace(/[<>&]/g,'')+': <b>'+d.tg+'</b>'+(r.sua?' (đã cập nhật lần gửi trước)':'')+'.</p>'+(d.tg==='Tham gia'?'<p style="font-size:16px">Hẹn thầy 5h30 sáng Chủ nhật 27/12 💪</p>':'');window.scrollTo(0,0);return;}
