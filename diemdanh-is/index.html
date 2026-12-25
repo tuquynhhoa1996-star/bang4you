@@ -2332,7 +2332,24 @@ function themNs(ma){
 }
 // 07/11/2026: dieu nguoi dang trong ca sang co so khac -> mo man Bao thay doi, dien san loai, lop, ten
 function dieuDi(i){ var h=S.nsCa[i]; $('tdNgay').value=S.bayGio.ngay; S.td.lopCho=S.lop.ma; cheDo('td'); S.td.ve='qll'; $('tdLoai').value='Điều chuyển tại sân (TCS)'; tdVe(); $('tdLich').value=h.ten; $('tdThay').value=''; $('tdSang').value=''; $('tdSang').focus(); }
+// 25/12/2026 (Thương QLHV, chị Hoa duyệt): nut Cat giam tren the coach, ghi thang tab CẮT GIẢM COACH + danh dau ca, cong khong con bao Bo ca
+function catGiamMo(i){ S.cgThe=(S.cgThe===i?null:i); veNs(); }
+function catGiamKhung(h,i){
+  var ly=(S.ben.lyDoCatGiam||['Ít học sinh','Lớp dư người so với định mức','Coach được điều sang lớp khác','Coach xin nghỉ, không cần thay','Khác']);
+  return '<div class="tb tt" style="margin-top:8px"><b>Cắt giảm '+e(h.ten)+'</b> khỏi ca này<br><select id="cgTheLy" style="margin-top:6px">'+ly.map(function(l){ return '<option>'+e(l)+'</option>'; }).join('')+'</select>'+
+    '<input type="text" id="cgTheGc" maxlength="200" style="margin-top:6px" placeholder="Ghi chú (bắt buộc nếu chọn Khác)">'+
+    '<div class="hang" style="margin-top:6px"><button class="phu" onclick="catGiamNs('+i+')">Xác nhận cắt giảm</button><button class="phu" onclick="catGiamMo('+i+')">Thôi</button></div><div id="cgTheTb"></div></div>'; }
+function catGiamNs(i){
+  var h=S.nsCa[i]; if(!h||!S.lop) return;
+  var ly=$('cgTheLy').value, gc=$('cgTheGc').value.trim();
+  if(ly==='Khác' && !gc){ tb('cgTheTb','loi','Lý do Khác: ghi rõ ở ô ghi chú.'); return; }
+  tb('cgTheTb','tt','Đang ghi...');
+  goi('ghiCatGiam', S.tk, { ngay:S.ngay, lop:S.lop.ma, gio:S.lop.gio||'', coach:h.ten, lyDo:ly, ghiChu:gc }).then(function(r){
+    h.trenSan=false; h.tinhTrang='Cắt giảm'; if(gc && !h.ghiChu) h.ghiChu=gc; S.cgThe=null; veNs(); luu();
+  }).catch(function(x){ tb('cgTheTb','loi',e(x.message||x)); });
+}
 function boNs(i){ var h=S.nsCa[i];
+  if(h.phanCong && !h.trenSan && h.tinhTrang==='Cắt giảm'){ alert('Ca này đã cắt giảm và ghi vào file công. Cần hoàn lại thì báo HCNS.'); return; }
   if(h.phanCong){ h.trenSan=!h.trenSan; if(!h.trenSan && !h.tinhTrang) h.tinhTrang='Bỏ ca'; if(h.trenSan && (h.tinhTrang==='Bỏ ca' || h.tinhTrang===TT_VIEC)) h.tinhTrang=''; veNs(); luu(); return; }
   if(confirm('Bỏ '+h.ten+' khỏi ca?')){ S.nsCa.splice(i,1); veNs(); luu(); } }
 function doiNs(i){ S.doi=i; tb('doiTb','tt','Chọn người THAY CHO '+e(S.nsCa[i].ten)+': gõ tên ở ô dưới. <a href="#" onclick="S.doi=null;tb(\'doiTb\',\'\',\'\');return false">Huỷ</a>'); $('timHlv').focus(); }
@@ -2376,12 +2393,15 @@ function veNs(){
       (h.phanCong && h.khop!=null && h.khop!=='' && h.khop!=='dung' ? '<span class="chip ngoai">'+e(nhanKhop(h))+'</span>' : '')+
       (h.phanCong && h.khop==='' && !h.ma ? '<span class="chip khong">không có trong NHÂN SỰ</span>' : '')+
       (h.trenSan?(h.denGoc?'':'<span class="chip khong">Chưa check-in: chưa tính có mặt</span>'):(h.tinhTrang===TT_VIEC?'<span class="chip tu">Việc trung tâm giao · không tính vắng</span>':'<span class="chip khong">Không trên sân</span>'))+(h.thayCho?'<span class="chip">thay '+e(h.thayCho)+'</span>':'');
+    var daCat = h.phanCong && !h.trenSan && h.tinhTrang==='Cắt giảm';
     var nut = h.phanCong ? (h.trenSan?'Không đến':'Có mặt lại') : 'Bỏ';
+    var nutCat = h.phanCong && !daCat && S.nguoi && !S.nguoi.hlv ? ' <button class="phu nho" onclick="catGiamMo('+i+')">Cắt giảm</button>' : '';
+    var khungCat = S.cgThe===i ? catGiamKhung(h,i) : '';
     var anh = h.anh || h.anhUrl;
     var gioRa = h.veGoc ? 'Check-out '+e(h.veGoc)+' ('+e(h.nguonVe||'')+(h.gpsVe?', GPS ±'+Math.round(h.gpsVe.acc)+'m':(h.gpsVeChu?', GPS '+e(h.gpsVeChu.split(' ')[1]||'có'):''))+')'+vtSan(h.gpsVe||h.gpsVeChu)+(h.ve&&h.ve!==h.veGoc?' · <b>HCNS sửa thành '+e(h.ve)+'</b>':'') : 'Chưa check-out cuối ca';
     var gioTt = h.denGoc ? 'Check-in '+e(h.denGoc)+' ('+e(h.nguonDen)+(h.gps?', GPS ±'+Math.round(h.gps.acc)+'m':(h.gpsChu?', GPS '+e(h.gpsChu.split(' ')[1]||'có'):''))+')'+vtSan(h.gps||h.gpsChu)+(h.den&&h.den!==h.denGoc?' · <b>HCNS sửa thành '+e(h.den)+'</b>':'') : 'Chưa check-in';
     var dieuDi = h.trenSan && h.tinhTrang!=='Điều sang ca khác' && S.nguoi && !S.nguoi.hlv && S.ngay===S.bayGio.ngay ? ' <button class="phu nho" onclick="dieuDi('+i+')">Điều đi</button>' : '';
-    return '<div class="the'+(h.trenSan?'':' vang')+'"><div class="ten"><span>'+e(h.ten)+'</span><span><button class="phu nho" onclick="doiNs('+i+')">Đổi</button>'+dieuDi+' <button class="xoa" onclick="boNs('+i+')">'+nut+'</button></span></div>'+
+    return '<div class="the'+(h.trenSan?'':' vang')+'"><div class="ten"><span>'+e(h.ten)+'</span><span><button class="phu nho" onclick="doiNs('+i+')">Đổi</button>'+nutCat+dieuDi+(daCat?' <span class="chip tu">Đã cắt giảm</span>':' <button class="xoa" onclick="boNs('+i+')">'+nut+'</button>')+'</span></div>'+khungCat+
       '<div style="margin-top:4px">'+chip+'</div>'+
       (h.trenSan ?
         '<div class="hang" style="margin-top:8px">'+nutChup(h,i,false)+nutChup(h,i,true)+'</div>'+
