@@ -99,6 +99,31 @@
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
 </style>
 <style>.traDu.canhTra{outline:3px solid #d32f2f;outline-offset:2px;animation:nhapTra 1.2s infinite}@keyframes nhapTra{50%{outline-color:#ffb300}}#anhMat .tb{margin-top:6px}</style>
+<style>
+/* 25/12/2026: giao dien moi - Trang chu, Cua toi, Thong bao, Tien ich, thanh duoi */
+body.coThanh { padding-bottom:150px; } body.coThanh .day { bottom:60px; }
+#thanhDuoi { position:fixed; left:0; right:0; bottom:0; z-index:5; background:#fff; border-top:1px solid var(--vien); display:flex; box-shadow:0 -4px 16px rgba(0,0,0,.07); padding-bottom:env(safe-area-inset-bottom); }
+#thanhDuoi button { flex:1 1 0; min-width:0; min-height:58px; background:#fff; color:var(--mo); border:0; border-radius:0; padding:6px 2px 4px; font-size:11px; font-weight:600; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; position:relative; }
+#thanhDuoi button .ic { font-size:20px; line-height:1; } #thanhDuoi button.on { color:var(--xanh); }
+#thanhDuoi .bd { position:absolute; top:3px; left:54%; min-width:17px; height:17px; border-radius:9px; background:var(--do); color:#fff; font-size:11px; line-height:17px; padding:0 4px; }
+#mDn:not(.an) ~ #thanhDuoi, #mCho:not(.an) ~ #thanhDuoi { display:none !important; }
+.hmChao { background:linear-gradient(135deg,#0E5A2A,#1FA34A); color:#fff; border-radius:12px; padding:16px; margin-bottom:12px; }
+.hmChao .hmT { font-size:20px; font-weight:750; } .hmChao .hmP { font-size:13px; opacity:.9; margin-top:2px; }
+.caThe { display:flex; justify-content:space-between; align-items:center; gap:8px; border:1px solid var(--vien); border-radius:10px; padding:11px 12px; margin:8px 0; }
+.caThe .p { margin-top:2px; } .caThe .ph { text-align:right; flex:none; } .caThe .ph button { margin-top:4px; }
+.luoi { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.luoi > * { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:4px; min-height:78px; padding:8px 4px; border:1px solid var(--vien); border-radius:10px; background:#fff; color:var(--chu); font-size:12px; font-weight:600; line-height:1.25; text-decoration:none; }
+.luoi > *:active { background:var(--lucnen); } .luoi .ic { font-size:22px; line-height:1; }
+.o2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+.o2 > div { border:1px solid var(--vien); border-radius:10px; padding:10px 12px; } .o2 b { display:block; font-size:22px; color:var(--dam); } .o2 span { font-size:12px; color:var(--chu2); }
+.ctRieng { background:var(--lamnen); color:var(--lam); border-radius:8px; padding:8px 12px; font-size:13px; margin:10px 0; }
+.ctHang { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--vien); font-size:14px; } .ctHang:last-child { border-bottom:0; }
+.tbk { border:1px solid var(--vien); border-left:4px solid var(--xanh); border-radius:8px; padding:10px 12px; margin:8px 0; background:#fff; }
+.tbk.do { border-left-color:var(--do); } .tbk.vang { border-left-color:#d99a00; } .tbk.moi { background:var(--lucnen); }
+.tbk b { display:block; font-size:15px; } .tbk span { font-size:14px; color:var(--chu2); }
+.cong { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; padding:8px 0; border-bottom:1px solid var(--vien); font-size:14px; color:var(--chu); }
+.cong input { width:22px; height:22px; flex:none; }
+</style>
 <script>
 /* Cong IS (23/12/2026): may chu YG dang tat / khong tra loi -> tu ve link GAS cu o /diemdanh-is-cu/ (khong mat gi, GAS cu van la ban goc). */
 (function () {
@@ -243,7 +268,7 @@ var DDC = (function(){
     layLoiCuaToi:60000, layReview:60000, demReviewCho:60000, thongKeCa:60000, layHocVien:25000, layCheckIn:20000, layBeDuKien:45000,
     tinhTrangSan:45000, trangThaiDiemDanhThat:45000, layKiemTraCs:45000, phieuQllMo:60000 };
   var KHONG_XOA = { khoiDong:1, gioMay:1, benCongKhai:1, timHocVien:1, phieuQllTim:1, dsTenNs:1, layNhapCa:1, anhChoCuaToi:1,
-    phieuQllHocThuDs:1, lichSuKiemKho:1, krCongThang:1, xuatDiemDanhKr:1, bsHomNay:1, layCatGiam:1 };
+    phieuQllHocThuDs:1, lichSuKiemKho:1, krCongThang:1, xuatDiemDanhKr:1, bsHomNay:1, layCatGiam:1, cuaToiThang:1, thongBaoCuaToi:1 };
   var M = {}, ver = 0;
   function sao(x){ return x == null ? x : JSON.parse(JSON.stringify(x)); } // moi noi nhan 1 ban rieng, khong dung chung doi tuong
   function xoa(){ ver++; M = {}; }
@@ -507,6 +532,39 @@ var BS = (function(){
     <button class="phu quanLyTt an" id="btTt" onclick="cheDo('tt')">Điểm danh thật từng cơ sở (bật / tắt)</button>
   </div>
 </section>
+
+<!-- 25/12/2026: TRANG CHU / CUA TOI / THONG BAO / TIEN ICH -->
+<section id="mHome" class="an">
+  <div id="hmChao" class="hmChao"></div>
+  <h2>Ca hôm nay</h2>
+  <div id="hmCa"></div>
+  <h2 style="margin-top:16px">Tiện ích</h2>
+  <div id="hmLuoi" class="luoi"></div>
+  <h2 style="margin-top:16px">Của tôi tháng này</h2>
+  <div id="hmCt"></div>
+</section>
+<section id="mCt" class="an">
+  <h2>Của tôi</h2>
+  <div id="ctNd"></div>
+</section>
+<section id="mTbao" class="an">
+  <h2>Thông báo</h2>
+  <div id="tbNd"></div>
+  <h2 style="margin-top:18px">Cài đặt nhắc</h2>
+  <div id="tbCai"></div>
+  <div class="p" style="margin-top:8px">Thông báo hiện trong app, chưa gửi qua Zalo.</div>
+</section>
+<section id="mTi" class="an">
+  <h2>Tiện ích</h2>
+  <div id="tiLuoi" class="luoi"></div>
+</section>
+<nav id="thanhDuoi" class="an" aria-label="Thanh điều hướng">
+  <button data-v="home" onclick="uiNav('home')"><span class="ic">🏠</span>Trang chủ</button>
+  <button data-v="ct" onclick="uiNav('ct')"><span class="ic">🙋</span>Của tôi</button>
+  <button data-v="trong" onclick="uiNav('trong')"><span class="ic">✅</span>Trong ca</button>
+  <button data-v="tb" onclick="uiNav('tb')"><span class="ic">🔔</span>Thông báo<span id="tbBd" class="bd an"></span></button>
+  <button data-v="ti" onclick="uiNav('ti')"><span class="ic">🧰</span>Tiện ích</button>
+</nav>
 
 <!-- 18/12/2026: LOI CUA TOI - chi doc tab 'LỖI CỦA TÔI' do script ghi moi ngay, moi nguoi chi thay loi cua minh -->
 <section id="mLoi" class="an">
@@ -968,7 +1026,7 @@ function vaoNap(d){
     S.kt = null; [].forEach.call(document.querySelectorAll('.btKt'), function(b){ b.classList.toggle('an', !laVung()); });
     DDC.nap(taiSanDau(d), 2, function(){ DDC.nap(taiSanPhu(), 1); });
     goi('demReviewCho', S.tk).then(function(r){ $('rvDem').textContent = r.cho ? '('+r.cho+' việc chờ'+(r.qua?', '+r.qua+' quá hạn':'')+')' : ''; }).catch(function(){});
-    cheDo(d.nguoi.diemDanh ? (localStorage.getItem(k('vai')) || '') : 'coach');
+    cheDo('home'); // 25/12/2026: man goc moi (Trong ca = Check-in / Bao cao ca)
     BK.mo(S.tk, d.ma); // 10/12/2026 nut sang lich ben kia
     BS.mo(S.tk, { sau: function(){ if(NAV.cur==='coach') ciXemHomNay(); } }); // 10/12/2026 nhac check-out, don ve som
 }
@@ -1030,12 +1088,15 @@ function ttTai(){
 
 function cheDoGoc(v, ro){
   if(v==='kt' && !laVung()) v='';
-  if(S.nguoi && !S.nguoi.diemDanh && v!=='td' && v!=='rv' && v!=='kr' && v!=='kt' && v!=='tk' && v!=='loi') v='coach'; // HLV: check-in, bao doi ca, review hoc thu
+  if(!v) v='home'; // 25/12/2026: man goc la Trang chu
+  if(S.nguoi && !S.nguoi.diemDanh && v!=='td' && v!=='rv' && v!=='kr' && v!=='kt' && v!=='tk' && v!=='loi' && v!=='home' && v!=='ct' && v!=='tb' && v!=='ti') v='coach'; // HLV: check-in, bao doi ca, review hoc thu
   if(v==='tt' && !(S.nguoi && (S.nguoi.quyen==='TCS'||S.nguoi.quyen==='HCNS'||S.nguoi.quyen==='QUANLY'))) v='';
   if(v==='pq' && !(S.nguoi && S.nguoi.quyen==='QLL')) v=''; // 16/12/2026: chi QLL lap phieu thu tai san
-  if(v==='td'||v==='kr'){ S.td.ve = (localStorage.getItem(k('vai'))||'').replace(/^(td|kr)$/,''); } else if(v==='rv'||v==='tt'||v==='kt'||v==='tk'||v==='pq'||v==='loi'){ /* khong ghi de vai dang dung */ } else if(!ro) localStorage.setItem(k('vai'), v);
+  if(v==='td'||v==='kr'){ S.td.ve = (localStorage.getItem(k('vai'))||'').replace(/^(td|kr)$/,''); } else if(v==='rv'||v==='tt'||v==='kt'||v==='tk'||v==='pq'||v==='loi'||v==='home'||v==='ct'||v==='tb'||v==='ti'){ /* khong ghi de vai dang dung */ } else if(!ro) localStorage.setItem(k('vai'), v);
   $('mVai').classList.toggle('an', !!v); $('mCoach').classList.toggle('an', v!=='coach'); $('app').classList.toggle('an', v!=='qll');
   $('mTd').classList.toggle('an', v!=='td'); $('mRv').classList.toggle('an', v!=='rv'); $('mTt').classList.toggle('an', v!=='tt'); $('mKr').classList.toggle('an', v!=='kr'); $('mKt').classList.toggle('an', v!=='kt'); $('mTk').classList.toggle('an', v!=='tk'); $('mPq').classList.toggle('an', v!=='pq'); $('mLoi').classList.toggle('an', v!=='loi');
+  $('mHome').classList.toggle('an', v!=='home'); $('mCt').classList.toggle('an', v!=='ct'); $('mTbao').classList.toggle('an', v!=='tb'); $('mTi').classList.toggle('an', v!=='ti');
+  try{ uiVao(v); }catch(x){}
   if(v==='loi') loiTai();
   if(v==='pq') pqMo();
   if(v==='rv') rvTai(); if(v==='tt') ttTai(); if(v==='kt') ktTai(); if(v==='tk') tkTai();
@@ -1063,11 +1124,11 @@ function navDoi(e){ var st = e && e.state; if (st && typeof st !== 'object') st 
   if (!g) window.addEventListener('popstate', navDoi); })();
 
 NAV.cur = null; NAV.ca = 0;
-function navGoc(){ return (S.nguoi && !S.nguoi.diemDanh) ? 'coach' : ''; }
-function cheDoNorm(v){ if (v==='kt' && !laVung()) v='';
-  if (v==='pq' && !(S.nguoi && S.nguoi.quyen==='QLL')) v='';
-  if (S.nguoi && !S.nguoi.diemDanh && v!=='td' && v!=='rv' && v!=='kr' && v!=='kt' && v!=='tk' && v!=='loi') v='coach';
-  if (v==='tt' && !(S.nguoi && (S.nguoi.quyen==='TCS'||S.nguoi.quyen==='HCNS'||S.nguoi.quyen==='QUANLY'))) v=''; return v; }
+function navGoc(){ return 'home'; }
+function cheDoNorm(v){ if (!v) v='home'; if (v==='kt' && !laVung()) v='home';
+  if (v==='pq' && !(S.nguoi && S.nguoi.quyen==='QLL')) v='home';
+  if (S.nguoi && !S.nguoi.diemDanh && v!=='td' && v!=='rv' && v!=='kr' && v!=='kt' && v!=='tk' && v!=='loi' && v!=='home' && v!=='ct' && v!=='tb' && v!=='ti') v='coach';
+  if (v==='tt' && !(S.nguoi && (S.nguoi.quyen==='TCS'||S.nguoi.quyen==='HCNS'||S.nguoi.quyen==='QUANLY'))) v='home'; return v; }
 function cheDo(v){
   v = cheDoNorm(v);
   // Quay ve dung man ngay truoc trong lich su (nut Quay lai / Doi vai) thi lui 1 buoc, khong chong them man
@@ -2784,6 +2845,103 @@ document.addEventListener('change', luuSau, true);
 function luuNgay(){ try{ if(S.lop && S.caSan && !$('day').classList.contains('an')) localStorage.setItem(k('caCuoiY'), String(window.scrollY||0)); luu(); dongBoNhap(true); }catch(x){} }
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') luuNgay(); });
 window.addEventListener('pagehide', luuNgay);
+</script>
+<script>
+// 25/12/2026: lop giao dien moi. Chi doc: cuaToiThang va thongBaoCuaToi chi tra du lieu cua CHINH nguoi dang nhap (may chu loc theo token).
+var UI = { ct:null, ctLuc:0, tb:[], poll:0 };
+function uiK(x){ return k('ui_'+x); }
+function uiJ(x, mac){ try { return JSON.parse(localStorage.getItem(uiK(x)) || 'null') || mac; } catch(z){ return mac; } }
+function uiPhut(s){ var m=/(\d{1,2})\s*[:h]\s*(\d{2})/.exec(String(s||'')); return m ? +m[1]*60 + +m[2] : null; }
+function uiTrongCa(){ return (S.nguoi && S.nguoi.diemDanh) ? (localStorage.getItem(k('vai'))==='coach' ? 'coach' : 'qll') : 'coach'; }
+function uiNav(t){ cheDo(t==='trong' ? uiTrongCa() : t); }
+function uiLuoi(){
+  var n = S.nguoi || {}, it = [];
+  it.push(['🙋','Của tôi',"cheDo('ct')"]);
+  it.push(['🔁','Đổi ca / nghỉ ca',"cheDo('td')"]);
+  it.push(['LICH','Lịch của tôi','']);
+  if (n.diemDanh) it.push(['📝','Báo cáo ca',"cheDo('qll')"]);
+  it.push(['✅','Check-in / out',"cheDo('coach')"]);
+  it.push(['🔔','Thông báo',"cheDo('tb')"]);
+  it.push(['🧒','Kèm riêng',"cheDo('kr')"]);
+  it.push(['⭐','Review học thử',"cheDo('rv')"]);
+  it.push(['⚠️','Lỗi của tôi',"cheDo('loi')"]);
+  it.push(['📊','Thống kê ca',"cheDo('tk')"]);
+  if (laVung()) it.push(['🏫','Kiểm tra cơ sở',"cheDo('kt')"]);
+  if (n.quyen==='QLL') it.push(['🧾','Phiếu thu tại sân',"cheDo('pq')"]);
+  if (n.quyen==='TCS'||n.quyen==='HCNS'||n.quyen==='QUANLY') it.push(['📡','Điểm danh thật',"cheDo('tt')"]);
+  return it.map(function(x){
+    if (x[0]==='LICH') return '<a href="'+e((S.ben&&S.ben.link||'')+'?trang=lich')+'" target="_blank" rel="noopener"><span class="ic">📅</span>'+x[1]+'</a>';
+    return '<button type="button" class="phu" onclick="'+x[2]+'"><span class="ic">'+x[0]+'</span>'+x[1]+'</button>';
+  }).join('');
+}
+function uiCa(r){
+  var ca = (r && r.ca || []).filter(function(c){ return c.day || c.qll; }), nay = uiPhut(r && r.gio);
+  if (!ca.length) return '<div class="p">Hôm nay bạn không có ca nào trong lịch.</div>';
+  return ca.map(function(c){
+    var st = '', cls = '';
+    if (c.xong) { st = 'Đã check-out'; cls = 'tu'; }
+    else if (c.vao) { st = 'Đã check-in ' + c.vao; cls = 'tu'; }
+    else if (nay != null && c.bd) { var d = c.bd - nay; st = d > 0 ? 'Còn ' + (d >= 60 ? Math.floor(d/60) + ' giờ' + (d%60 ? ' ' + d%60 + ' phút' : '') : d + ' phút') : 'Đã bắt đầu'; if (d <= 0) cls = 'do'; }
+    var dich = c.day ? 'coach' : 'qll', nhan = !c.day ? 'Báo cáo ca' : c.xong ? 'Xem ca' : c.vao ? 'Check-out' : 'Check-in';
+    return '<div class="caThe"><div><b>'+e(c.lop.ma)+'</b><div class="p">'+e(c.lop.gio)+'</div></div><div class="ph">'+(st?'<span class="chip '+cls+'">'+e(st)+'</span><br>':'')+'<button type="button" class="nho" onclick="cheDo(\''+dich+'\')">'+nhan+'</button></div></div>';
+  }).join('');
+}
+function uiTaiCt(ep){
+  if (!ep && UI.ct && Date.now() - UI.ctLuc < 120000) return Promise.resolve(UI.ct);
+  return goi('cuaToiThang', S.tk).then(function(r){ UI.ct = r; UI.ctLuc = Date.now(); return r; });
+}
+function uiHome(){
+  var n = S.nguoi, b = S.ben || {}, g = S.bayGio || {}, dmy = String(g.ngay||'').split('-').reverse().join('/');
+  $('hmChao').innerHTML = '<div class="hmT">Xin chào, '+e(n.ten)+'</div><div class="hmP">'+e(n.quyen)+(b.mon?' · '+e(b.mon):'')+' · '+e(String(g.thu||'').toLowerCase())+', '+e(dmy)+'</div>';
+  $('hmLuoi').innerHTML = uiLuoi();
+  $('hmCa').innerHTML = '<span class="sk c"></span>'; $('hmCt').innerHTML = '<span class="sk c"></span>';
+  goi('bsHomNay', S.tk).then(function(r){ if (!$('mHome').classList.contains('an')) $('hmCa').innerHTML = uiCa(r); }).catch(function(){ $('hmCa').innerHTML = '<div class="p">Chưa tải được ca hôm nay. Bấm Trong ca để xem.</div>'; });
+  uiTaiCt(false).then(function(r){
+    if ($('mHome').classList.contains('an')) return;
+    $('hmCt').innerHTML = '<div class="o2"><div><b>'+r.soCa+'</b><span>Số ca đã dạy tháng '+e(r.thangHien)+'</span></div><div><b>'+r.du+'</b><span>Ca đủ check-in và check-out</span></div></div>';
+  }).catch(function(){ $('hmCt').innerHTML = '<div class="p">Chưa tải được số liệu tháng.</div>'; });
+}
+function uiCt(){
+  $('ctNd').innerHTML = '<span class="sk c"></span><span class="sk c"></span>';
+  uiTaiCt(true).then(function(r){
+    if ($('mCt').classList.contains('an')) return;
+    var h = '<div class="the"><div class="ten"><span>'+e(r.ten)+'</span><span class="chip tu">Đã đăng nhập</span></div><div class="gio">'+(r.ma?'Mã '+e(r.ma)+' · ':'')+e(r.vt)+' · '+e((S.ben&&S.ben.ten)||'')+'</div></div>';
+    h += '<div class="o2"><div><b>'+r.soCa+'</b><span>Số ca đã dạy tháng '+e(r.thangHien)+'</span></div><div><b>'+r.du+'</b><span>Ca đủ check-in và check-out</span></div></div>';
+    h += '<div class="o2"><div><b>'+(r.coNguonLech ? r.lech : '-')+'</b><span>Lượt lệch lịch (5 ngày gần nhất)</span></div><div><b>'+e(r.thangHien)+'</b><span>Tháng đang xem</span></div></div>';
+    h += '<div class="ctRieng">Chỉ bạn thấy trang này.'+(r.chiGhiNhan ? ' Tháng 12/2026 chỉ ghi nhận, chưa áp phạt.' : '')+'</div>';
+    h += '<h3 class="phan">Ca gần đây</h3>';
+    h += r.gan.length ? r.gan.map(function(o){ return '<div class="ctHang"><span><b>'+e(o.ngay)+'</b> · '+e(o.lop)+' · '+e(o.vt)+'</span><span class="chip '+(o.du?'tu':'do')+'">'+(o.du?'Đủ vào/ra':(o.vao?'Chưa check-out':'Chưa check-in'))+'</span></div>'; }).join('') : '<div class="p">Tháng này chưa có ca nào.</div>';
+    h += '<div class="p" style="margin-top:10px">Công chính thức do HCNS chốt cuối tháng. Số ca ở đây đếm theo check-in và check-out trên app.'+(r.coNguonLech ? ' Lượt lệch lịch cập nhật lúc '+e(r.capNhat)+'.' : ' Lượt lệch lịch chưa có dữ liệu.')+'</div>';
+    $('ctNd').innerHTML = h;
+  }).catch(function(x){ $('ctNd').innerHTML = '<div class="tb loi">Chưa tải được: '+e(x && x.message || x)+'</div>'; });
+}
+var TB_LOAI = { lich:'Lịch tuần mới', checkin:'Nhắc check-in trước 20 phút và chưa check-in', doica:'Đổi ca đã duyệt', mua:'Nghỉ mưa', baocao:'Chưa gửi báo cáo ca' };
+function uiTbLoc(ds){ var tat = uiJ('tat', {}); return (ds||[]).filter(function(x){ return !tat[x.loai]; }); }
+function uiTbDem(ds){ var doc = uiJ('doc', []); return uiTbLoc(ds).filter(function(x){ return doc.indexOf(x.id) < 0; }).length; }
+function uiTbBadge(ds){ var n = uiTbDem(ds), b = $('tbBd'); if (!b) return; b.textContent = n > 9 ? '9+' : n; b.classList.toggle('an', !n); }
+function uiTbTai(){ return goi('thongBaoCuaToi', S.tk).then(function(r){ UI.tb = (r && r.ds) || []; uiTbBadge(UI.tb); return UI.tb; }); }
+function uiTbao(){
+  var tat = uiJ('tat', {});
+  $('tbCai').innerHTML = Object.keys(TB_LOAI).map(function(t){ return '<label class="cong"><span>'+TB_LOAI[t]+'</span><input type="checkbox" '+(tat[t]?'':'checked')+' onchange="uiTbTat(\''+t+'\', this.checked)"></label>'; }).join('');
+  $('tbNd').innerHTML = '<span class="sk c"></span>';
+  uiTbTai().then(function(ds){
+    if ($('mTbao').classList.contains('an')) return;
+    var doc = uiJ('doc', []), ls = uiTbLoc(ds);
+    $('tbNd').innerHTML = ls.length ? ls.map(function(x){ return '<div class="tbk '+(x.muc==='do'?'do':x.muc==='vang'?'vang':'')+(doc.indexOf(x.id)<0?' moi':'')+'"><b>'+e(x.tieuDe)+'</b><span>'+e(x.noi)+'</span></div>'; }).join('') : '<div class="p">Chưa có thông báo nào.</div>';
+    var het = doc.concat(ls.map(function(x){ return x.id; })).filter(function(v, i, a){ return a.indexOf(v) === i; }).slice(-300);
+    try { localStorage.setItem(uiK('doc'), JSON.stringify(het)); } catch(z){}
+    uiTbBadge(ds);
+  }).catch(function(x){ $('tbNd').innerHTML = '<div class="tb loi">Chưa tải được thông báo: '+e(x && x.message || x)+'</div>'; });
+}
+function uiTbTat(t, bat){ var tat = uiJ('tat', {}); if (bat) delete tat[t]; else tat[t] = 1; try { localStorage.setItem(uiK('tat'), JSON.stringify(tat)); } catch(z){} uiTbBadge(UI.tb); }
+function uiPoll(){ if (!S.nguoi || !S.tk) return; uiTbTai().catch(function(){}); }
+function uiVao(v){
+  var tn = $('thanhDuoi'), co = !!S.nguoi; if (!tn) return;
+  document.body.classList.toggle('coThanh', co); tn.classList.toggle('an', !co);
+  [].forEach.call(tn.querySelectorAll('button'), function(b){ var t = b.getAttribute('data-v'); b.classList.toggle('on', t === v || (t === 'trong' && (v === 'coach' || v === 'qll'))); });
+  if (v === 'home') uiHome(); else if (v === 'ct') uiCt(); else if (v === 'tb') uiTbao(); else if (v === 'ti') $('tiLuoi').innerHTML = uiLuoi();
+  if (!UI.poll && co) { UI.poll = 1; setTimeout(uiPoll, 4000); setInterval(uiPoll, 300000); document.addEventListener('visibilitychange', function(){ if (!document.hidden) uiPoll(); }); }
+}
 </script>
 </body>
 </html>
