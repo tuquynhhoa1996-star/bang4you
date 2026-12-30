@@ -1751,7 +1751,8 @@ function ciLuuSan(){ var l=S.ci.lop, t=S.ciSan; if(!l||!t) return;
 function ciGoiY(){
   var q=kd($('ciTim').value), box=$('ciGoiY');
   if(q.length<2){ box.classList.add('an'); return; }
-  var ds=S.ns.filter(function(n){ return n.vt!=='QLL' && (kd(n.ten).indexOf(q)>=0 || (n.tat||[]).some(function(t){ return kd(t).indexOf(q)>=0; })); }).slice(0,12);
+  /* 30/12 qll-b2b */ var b2b=laB2B(S.ci.lop||S.kbcLop), toi=S.toi||{}, laToi=function(n){ return !!((toi.ma&&n.ma&&String(n.ma).toUpperCase()===String(toi.ma).toUpperCase())||(toi.ten&&kd(n.ten)===kd(toi.ten))); }; /* lop khong bao cao ca: QLL tim duoc ten CHINH MINH, khong check-in ho QLL khac */
+  var ds=S.ns.filter(function(n){ return (n.vt!=='QLL'||(b2b&&laToi(n))) && (kd(n.ten).indexOf(q)>=0 || (n.tat||[]).some(function(t){ return kd(t).indexOf(q)>=0; })); }).slice(0,12);
   box.innerHTML = ds.map(function(n){ return '<div onclick="ciChonNv(\''+e(n.ma)+'\')">'+e(n.ten)+' <span class="chip">'+e(n.coMa?n.ma:n.viTri)+'</span></div>'; }).join('') || '<div>Không thấy tên này trong tab NHÂN SỰ</div>';
   box.classList.remove('an');
 }
@@ -1826,7 +1827,7 @@ function moKbc(l){
 }
 function kbcCheckIn(){
   var l=S.kbcLop; if(!l) return;
-  S.ci.moLop=l.ma; var nv=S.qllNv||S.toi; if(nv&&nv.ten) S.ci.nv={ma:nv.ma,ten:nv.ten};
+  S.ci.moLop=l.ma; /* 30/12 qll-b2b */ var nv=laQl()?(S.qllNv||S.toi):S.toi; /* nguoi tu bam: ten tai khoan cua minh, khong lay S.qllNv (nho tu phieu ca, may cu) */ if(nv&&nv.ten) S.ci.nv={ma:nv.ma,ten:nv.ten};
   var vai=localStorage.getItem(k('vai')); cheDo('coach'); if(vai!=null) localStorage.setItem(k('vai'), vai); // lan sau mo app van vao man quan ly lop
 }
 function kbcSuaCong(){ var l=S.kbcLop; if(!l) return; $('lopKbc').innerHTML=''; moCa(l); }
