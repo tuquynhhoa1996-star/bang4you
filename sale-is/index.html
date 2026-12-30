@@ -4799,6 +4799,76 @@ function call(p) {
   var fin = function (ok) { try { doQ.push({ a: act, ms: Date.now() - t0, ok: ok ? 1 : 0, n: p.__ng || '', ln: p.__lan || 0 }); if (!doTm) doTm = setTimeout(doGui, 4000); } catch (e) {} };
   return call1(p).then(function (d) { fin(1); return d; }, function (e) { fin(0); throw e; });
 }
+/* 30/12/2026 GHI QUA MAY CHU YG - GIAI DOAN 2 PHAN WEB (t_da606a8768ab, chi Hoa duyet 30/12/2026 18:23, dang sau 20:00).
+   - 5 act ghi thuong: capNhat, nhanKhach, themHocThu, capNhatTaiTuc, baoLuuGhi, KHONG chot ("Đã thành công"), KHONG phieu (dk), KHONG bao phi
+     -> route sale-ghi cua may chu YG: chay nguyen Code.gs tren ban chep, tra ket qua ngay, may chu day len Sheet nen (USER_ENTERED, before-image).
+   - May chu CHI nhan sale trong users_bat (cong tac sg_cfg tren may chu). Sale khac may chu tra 'tat' -> GAS nhu cu, 10 phut khong hoi lai.
+   - Chot khach, so phieu thu, tao tab/file, moi act khac: LUON GAS (khong bao gio cham so phieu).
+   - Loi may chu / ban chep cu / giu_gas / qua nhieu -> tu ve GAS. Mat ket qua giua chung -> hoi act 'rid' truoc, khong ghi 2 lan.
+   - Truoc moi lan ghi GAS ma 20 phut qua co ghi may chu -> act 'cho' (doi may chu day xong len Sheet, toi da ~32 giay).
+   - Sau 1 lan ghi GAS: 6 phut ghi GAS (ban chep 5 phut/lan chua co thay doi do GAS ghi). Doc GAS (baoLuu, traDoDs) khong tinh.
+   - Chi ben trong SG_BEN (hien CHI IS; 4YOU chua bat, chi Hoa duyet moi them '4Y').
+   - Tat rieng may: ?sg=0 hoac localStorage appsale_sg='0'. Tat chung: python3 /data/state/plugins/ygcong/sale_ghi.py tat */
+var SG_URL = DOC_URL ? DOC_URL.replace('sale-doc', 'sale-ghi') : '';
+var SG_BEN = { IS: 1 };
+var SG_ACTS = { capNhat: 1, nhanKhach: 1, themHocThu: 1, capNhatTaiTuc: 1, baoLuuGhi: 1 };
+var SG_DOC_GAS = { baoLuu: 1, traDoDs: 1 };
+var sgSt = { nghi: 0, last: 0 };
+var SG_DA = 'Máy chủ YG ĐÃ LƯU lần này nhưng kết quả về chậm. Bấm Tải lại để xem, không cần lưu lại.';
+var SG_MAT = 'Kết nối chập chờn lúc lưu, chưa rõ đã lưu hay chưa. Bấm Tải lại để kiểm tra trước khi lưu lại.';
+var SG_CHO = 'Đang đẩy lần lưu trước lên Sheet, đợi vài giây rồi bấm lưu lại.';
+function sgLs(k, v) { try { if (v === undefined) return +(localStorage.getItem(k) || 0) || 0; localStorage.setItem(k, String(v)); } catch (e) {} return 0; }
+function sgTatMay() { try { return localStorage.getItem('appsale_sg') === '0' || /[?&]sg=0/.test(location.search); } catch (e) { return false; } }
+function sgDuoc(p) {
+  if (DEMO || !SG_URL || st.thu || st.banSao || sgTatMay()) return false;
+  if (!SG_BEN[p.brand || st.brand] || !SG_ACTS[p.act] || p.dk || p.baoPhi || p.thu) return false;
+  if (p.ch && /^\s*đã thành công/i.test(String(p.ch.chot || ''))) return false;   // chot khach luon GAS
+  var n = Date.now(); return n > sgSt.nghi && n > sgLs('appsale_gasghi') + 360000;
+}
+function sgPost(o, ms) {
+  var ac = window.AbortController ? new AbortController() : null, tm = 0;
+  var het = new Promise(function (_, no) { tm = setTimeout(function () { try { if (ac) ac.abort(); } catch (e) {} no(new Error('sg-het-gio')); }, ms); });
+  var req = fetch(SG_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o), signal: ac ? ac.signal : undefined, credentials: 'omit' })
+    .then(function (r) { if (r.status === 429) return { ok: false, nhieu: true }; if (r.status === 502 || r.status === 503) return { ok: false, sap: true }; if (r.status !== 200) throw new Error('sg-http-' + r.status); return r.json(); }); // 502/503: may chu Javis chua nhan yeu cau (chua ghi) -> ve GAS
+  return Promise.race([req, het]).then(function (j) { clearTimeout(tm); return j; }, function (e) { clearTimeout(tm); throw e; });
+}
+function sgCho(p) { // truoc khi ghi GAS: vua ghi qua may chu thi doi may chu day xong len Sheet (2 duong ghi khong dam nhau)
+  var t = Math.max(sgSt.last, sgLs('appsale_sglast'));
+  if (!SG_URL || DEMO || !t || Date.now() - t > 1200000) return Promise.resolve();
+  var hoi = function (lan) { // moi lan may chu doi toi da 8 giay; 4 lan ~ 32 giay (day 1 thao tac len Sheet mat vai giay)
+    return sgPost({ act: 'cho', brand: p.brand || st.brand, token: p.token || localStorage.getItem('appsale_token') || '' }, 12000).then(function (j) {
+      if (j && j.ok && j.sach === false) { if (lan < 3) return hoi(lan + 1); throw new Error(SG_CHO); }
+      if (j && j.ok) { sgSt.last = 0; sgLs('appsale_sglast', 0); }
+    }, function () {});
+  };
+  return hoi(0);
+}
+function sgGhi(p, gui, ghiThu) {
+  var laDoc = !!SG_DOC_GAS[p.act] && !ghiThu;
+  var quaGas = function () {
+    return (laDoc ? Promise.resolve() : sgCho(p)).then(function () { return gui(0); }).then(function (d) {
+      dbSt.hold = Date.now() + 360000; if (!laDoc) sgLs('appsale_gasghi', Date.now()); return d; });
+  };
+  if (!sgDuoc(p)) return quaGas();
+  var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10), b = JSON.parse(JSON.stringify(p)); b.rid = rid;
+  var daGhi = function () { sgSt.last = Date.now(); sgLs('appsale_sglast', sgSt.last); };
+  return sgPost(b, 45000).then(function (j) {
+    if (j && j.ok === true && j.mayChu) { daGhi(); if (p.__ng !== undefined) p.__ng = 'sg'; return j.data; }
+    sgSt.nghi = Date.now() + (j && j.tat ? 600000 : j && (j.cu || j.sap) ? 120000 : j && (j.nhieu || j.loi === 'may chu') ? 60000 : 0);
+    return quaGas();
+  }, function () { // mat ket qua (het gio, rot ket noi, 500/504): may chu co the DA ghi -> hoi theo ma rid (3 lan), khong doan
+    sgSt.nghi = Date.now() + 120000;
+    var hoi = function (lan) {
+      return sgPost({ act: 'rid', rid: rid, brand: b.brand, token: b.token }, 8000).then(function (k) { return k; }, function () { return null; }).then(function (k) {
+        if (k && k.ok && k.co === true) { daGhi(); throw new Error(SG_DA); }
+        if (k && k.ok && k.co === false) return quaGas();
+        if (lan < 2) return new Promise(function (ok) { setTimeout(ok, 2500 + lan * 2500); }).then(function () { return hoi(lan + 1); });
+        throw new Error(SG_MAT);
+      });
+    };
+    return hoi(0);
+  });
+}
 function call1(p) {
   p.token = localStorage.getItem('appsale_token') || ''; p.brand = p.brand || st.brand; if (st.loc && !p.loc) p.loc = st.loc;
   if (DEMO) return demoCall(p);
@@ -4808,7 +4878,7 @@ function call1(p) {
       if (/hết hạn/.test(j.loi)) { localStorage.removeItem('appsale_token'); } throw new Error(j.loi); } return j.data; }); };
   var ghiThu = p.act === 'doiLichThu' && p.xacNhan; // doiLichThu xacNhan la GHI that
   if (DB_ACTS[p.act] && !ghiThu && dbOn()) return callDb(p).catch(function () { return gui(0); });
-  if ((!DB_ACTS[p.act] && !DOC_ACTS_KHAC.test(p.act)) || ghiThu) return gui(0).then(function (d) { dbSt.hold = Date.now() + 360000; return d; });
+  if ((!DB_ACTS[p.act] && !DOC_ACTS_KHAC.test(p.act)) || ghiThu) return sgGhi(p, gui, ghiThu); // 30/12/2026 giai doan 2: sgGhi tu chon may chu YG hay GAS (xem khoi GHI QUA MAY CHU)
   return gui(0);
 }
 
