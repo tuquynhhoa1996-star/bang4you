@@ -1874,6 +1874,10 @@ function ciGui(ra){
   var nv=S.ci.nv, coTen=function(l){ return [].concat(l.tcs||[],l.coach||[],l.khac||[],l.qll||[]).some(function(x){ return (nv.ma && x.ma===nv.ma) || kd(x.ten)===kd(nv.ten) || kd(x.tenLich)===kd(nv.ten); }); };
   var duocDieu=(S.ci.homNay||[]).some(function(x){ return x.dieuDen===S.ci.lop.ma; }); // 07/11/2026 dieu giua ca
   var ngoaiLich=!duocDieu && !coTen(S.ci.lop);
+  // 30/12/2026 LICH THUC TE: lop nghi ca lop / minh nghi hoac da doi ca theo don -> hoi lai truoc khi check-in (khong chan)
+  var minhNghi=[].concat(S.ci.lop.tcs||[],S.ci.lop.coach||[],S.ci.lop.khac||[],S.ci.lop.qll||[]).filter(function(x){ return ((nv.ma && x.ma===nv.ma) || kd(x.ten)===kd(nv.ten)) && /^(Nghỉ|Đổi sang)/.test(x.lttNhan||''); })[0];
+  if(S.ci.lop.nghi && !confirm('Lớp '+S.ci.lop.ma+' hôm nay: '+S.ci.lop.nghi+'.\n\nVẫn '+chu.toLowerCase()+'?')) return;
+  if(!S.ci.lop.nghi && minhNghi && !confirm(nv.ten+': lịch thực tế ghi "'+minhNghi.lttNhan+'" ở lớp '+S.ci.lop.ma+' hôm nay.\n\nVẫn '+chu.toLowerCase()+'?')) return;
   if(ngoaiLich){
     var lichToi=(S.ci.ds||[]).filter(coTen).map(function(l){ return l.ma+' ('+l.gio+')'; });
     if(!confirm(nv.ten+' KHÔNG có tên trong lịch lớp '+S.ci.lop.ma+' hôm nay.\n'+(lichToi.length ? 'Lịch hôm nay của bạn: '+lichToi.join(', ')+'. Kiểm lại xem có chọn nhầm lớp không.' : 'Hôm nay bạn không có lịch lớp nào.')+'\n\nVẫn '+chu.toLowerCase()+' lớp '+S.ci.lop.ma+'?')) return;
@@ -2034,7 +2038,7 @@ function veDsLop(){
     else if(l.kbc) tt='<span class="chip tu">Chỉ check-in/check-out, không cần báo cáo ca</span>';
     else if(qua){ treN++; tt='<span class="chip do">Qua giờ, chưa gửi báo cáo</span>'+(nhap?'<span class="chip ngoai">Đang làm dở trên máy này</span>':''); }
     else if(nhap) tt='<span class="chip ngoai">Đang làm dở trên máy này</span>';
-    return '<button class="phu'+(l.ma===chon?' chon':'')+'" data-i="'+i+'" onclick="chonLop('+i+')"><b>'+e(l.ma)+'</b><br><small>'+e(l.gio)+(l.hs?' · HS dự kiến '+e(l.hs):'')+' · Coach '+l.soCoachLich+(l.qll.length?' · QLL '+e(l.qll.map(function(x){return x.ten;}).join(', ')):'')+'</small>'+(tt?'<br>'+tt:'')+'</button>'; }).join('');
+    return '<button class="phu'+(l.ma===chon?' chon':'')+'" data-i="'+i+'" onclick="chonLop('+i+')"><b>'+e(l.ma)+'</b>'+(l.nghi?' <span class="chip khong">Nghỉ</span>':'')+'<br><small>'+e(l.gio)+(l.hs?' · HS dự kiến '+e(l.hs):'')+' · Coach '+l.soCoachLich+(l.qll.length?' · QLL '+e(l.qll.map(function(x){return x.ten;}).join(', ')):'')+'</small>'+(tt?'<br>'+tt:'')+'</button>'; }).join('');
   $('lopTre').innerHTML = (S.xinNghi ? '<div class="tb loi"><b>'+S.xinNghi+' đơn xin nghỉ ca</b> đang chờ bạn duyệt. <button class="nho" onclick="cheDo(\'td\')">Xem và duyệt</button></div>' : '') + (S.xinNguoi ? '<div class="tb loi"><b>'+S.xinNguoi+' yêu cầu xin người</b> từ cơ sở khác đang chờ bạn đồng ý. <button class="nho" onclick="$(\'tdNgay\').value=S.bayGio.ngay;cheDo(\'td\')">Xem và trả lời</button></div>' : '') +
     (treN ? '<div class="tb loi">'+treN+' lớp-ca đã qua giờ mà chưa gửi báo cáo ca.</div>' : '');
 }
@@ -2077,7 +2081,7 @@ function moCa(lop, tuMoLai){
       lop.tcs.filter(coDung).concat(lop.coach, lop.khac).forEach(function(p){
         var n=(p.ma && S.ns.filter(function(x){return x.ma===p.ma;})[0]) || {ma:p.ma,ten:p.ten,coMa:p.ma?1:0};
         if(S.nsCa.some(function(h){ return (n.ma && h.ma===n.ma) || kd(h.ten)===kd(n.ten); })) return;
-        var h=moiNs(n,true); h.vaiTro=p.vaiTro; h.tenLich=p.tenLich; h.khop=p.ma?p.khop:''; S.nsCa.push(h);
+        var h=moiNs(n,true); h.vaiTro=p.vaiTro; h.tenLich=p.tenLich; h.khop=p.ma?p.khop:''; h.lttNhan=p.lttNhan||''; S.nsCa.push(h);
       });
     }
     ganCheckIn(d.checkin||[]); ganViecGiao();
@@ -2453,7 +2457,7 @@ function veNs(){
       (h.thuViec?'<span class="chip ngoai">Thử việc '+e(h.thuViec)+' · chưa có tài khoản</span>':'<span class="chip">'+e(h.vaiTro)+'</span>')+
       (h.phanCong && h.khop!=null && h.khop!=='' && h.khop!=='dung' ? '<span class="chip ngoai">'+e(nhanKhop(h))+'</span>' : '')+
       (h.phanCong && h.khop==='' && !h.ma ? '<span class="chip khong">không có trong NHÂN SỰ</span>' : '')+
-      (h.trenSan?(h.denGoc?'':'<span class="chip khong">Chưa check-in: chưa tính có mặt</span>'):(h.tinhTrang===TT_VIEC?'<span class="chip tu">Việc trung tâm giao · không tính vắng</span>':'<span class="chip khong">Không trên sân</span>'))+(h.thayCho?'<span class="chip">thay '+e(h.thayCho)+'</span>':'');
+      (h.trenSan?(h.denGoc?'':'<span class="chip khong">Chưa check-in: chưa tính có mặt</span>'):(h.tinhTrang===TT_VIEC?'<span class="chip tu">Việc trung tâm giao · không tính vắng</span>':'<span class="chip khong">Không trên sân</span>'))+(h.thayCho?'<span class="chip">thay '+e(h.thayCho)+'</span>':'')+(h.lttNhan?'<span class="chip khong" style="white-space:normal;max-width:100%;display:inline-block;">'+e(h.lttNhan)+'</span>':'');
     var daCat = h.phanCong && !h.trenSan && h.tinhTrang==='Cắt giảm';
     var nut = h.phanCong ? (h.trenSan?'Không đến':'Có mặt lại') : 'Bỏ';
     var nutCat = h.phanCong && !daCat && S.nguoi && !S.nguoi.hlv ? ' <button class="phu nho" onclick="catGiamMo('+i+')">Cắt giảm</button>' : '';
@@ -2883,7 +2887,7 @@ function uiCa(r){
     else if (c.vao) { st = 'Đã check-in ' + c.vao; cls = 'tu'; }
     else if (nay != null && c.bd) { var d = c.bd - nay; st = d > 0 ? 'Còn ' + (d >= 60 ? Math.floor(d/60) + ' giờ' + (d%60 ? ' ' + d%60 + ' phút' : '') : d + ' phút') : 'Đã bắt đầu'; if (d <= 0) cls = 'do'; }
     var dich = c.day ? 'coach' : 'qll', nhan = !c.day ? 'Báo cáo ca' : c.xong ? 'Xem ca' : c.vao ? 'Check-out' : 'Check-in';
-    return '<div class="caThe"><div><b>'+e(c.lop.ma)+'</b><div class="p">'+e(c.lop.gio)+'</div></div><div class="ph">'+(st?'<span class="chip '+cls+'">'+e(st)+'</span><br>':'')+'<button type="button" class="nho" onclick="cheDo(\''+dich+'\')">'+nhan+'</button></div></div>';
+    return '<div class="caThe"><div><b>'+e(c.lop.ma)+'</b>'+(c.lop.nghi?' <span class="chip do">Nghỉ</span>':'')+'<div class="p">'+e(c.lop.gio)+'</div></div><div class="ph">'+(st?'<span class="chip '+cls+'">'+e(st)+'</span><br>':'')+'<button type="button" class="nho" onclick="cheDo(\''+dich+'\')">'+nhan+'</button></div></div>';
   }).join('');
 }
 function uiTaiCt(ep){
