@@ -2352,7 +2352,7 @@ function ganCheckIn(ds){
     if(S.lop && S.lop.kbc && (S.lop.qll||[]).some(cung) && !(S.lop.coach||[]).some(cung)) return; // 09/12/2026: QLL lop khong bao cao ca co dong check-in rieng, khong dua vao danh sach Coach
     var h=S.nsCa.filter(function(x){ return (c.ma && x.ma===c.ma) || kd(x.ten)===kd(c.ten); })[0];
     if(!h){ h=moiNs({ma:c.ma,ten:c.ten,coMa:c.ma?1:0},false); S.nsCa.push(h); }
-    if(c.gio && h.denGoc!==c.gio){ if(h.tinhTrang===TT_VIEC) h.tinhTrang=''; if(!(laQl() && h.den && h.den!==h.denGoc)) h.den=c.gio; h.denGoc=c.gio; if(c.anhUrl || !(h.anh||h.anhUrl)){ h.anh=''; h.anhUrl=c.anhUrl; h.gps=null; } h.thieuAnh=c.thieuAnh?1:0; h.gpsChu=c.gpsChu; h.nguonDen=c.cheoDen?'Check-in ở '+c.cheoDen+' (đi 2 sân)':'Coach tự check-in'; h.trenSan=true; moi++; }
+    if(c.gio && h.denGoc!==c.gio){ if(h.tinhTrang===TT_VIEC) h.tinhTrang=''; if(!(laQl() && h.den && h.den!==h.denGoc)) h.den=c.gio; h.denGoc=c.gio; if(c.anhUrl || !(h.anh||h.anhUrl)){ h.anh=''; h.anhUrl=c.anhUrl; h.gps=null; } h.thieuAnh=c.thieuAnh?1:0; h.gpsChu=c.gpsChu; h.nguonDen=c.cheoDen?'Check-in ở '+c.cheoDen+' (đi 2 sân)':'Coach tự check-in'; h.trenSan=true; h.xuLy=''; moi++; }
     if(c.gioVe && h.veGoc!==c.gioVe){ if(!(laQl() && h.ve && h.ve!==h.veGoc)) h.ve=c.gioVe; h.veGoc=c.gioVe; if(c.anhVe || !(h.anhVe||h.anhVeUrl)){ h.anhVe=''; h.anhVeUrl=c.anhVe; h.gpsVe=null; } h.gpsVeChu=c.gpsVe; h.nguonVe=c.dieuSang?'Điều giữa ca':c.cheoVe?'Check-out ở '+c.cheoVe+' (đi 2 sân)':'Coach tự check-out'; moi++; }
     // 07/11/2026: dieu chuyen giua ca (don cua TCS). Lop cu: Dieu sang (khong tinh cong o day); lop moi: Dieu tu (cong tinh o day)
     var gc=c.dieuSang ? 'Điều sang '+c.dieuSang+' lúc '+c.gioDieu : c.dieuTu ? 'Điều từ '+c.dieuTu+' lúc '+c.gioDieu : '';
@@ -2414,8 +2414,28 @@ function catGiamNs(i){
     h.trenSan=false; h.tinhTrang='Cắt giảm'; if(gc && !h.ghiChu) h.ghiChu=gc; S.cgThe=null; veNs(); luu();
   }).catch(function(x){ tb('cgTheTb','loi',e(x.message||x)); });
 }
+// 29/12/2026 chi Hoa: coach chi co check-out (khong check-in) khong con ket the va khong chan Gui bao cao ca.
+//  khongDay: khong day ca nay -> trenSan=false, may chu doi dong CHECK-OUT thanh 'không tính công'. quenCi: co day, quen check-in -> cho HCNS duyet gio den.
+function chiCoRa(h){ return !!(h.veGoc && !h.denGoc); }
+function xuLyNs(i,loai){ var h=S.nsCa[i]; if(!h) return;
+  if(!loai){ h.xuLy=''; if(h.tinhTrang==='Bỏ ca') h.tinhTrang=''; h.trenSan=true; veNs(); luu(); return; }
+  if(loai==='khongDay'){
+    if(!confirm('Xác nhận '+h.ten+' KHÔNG dạy ca này?\n\nDòng check-out của '+h.ten+' sẽ ghi "không tính công" kèm lý do. Nếu thầy có dạy thì bấm Huỷ rồi chọn "Có dạy - quên check-in".')) return;
+    h.xuLy='khongDay'; h.trenSan=false; h.den=''; if(h.phanCong && !h.tinhTrang) h.tinhTrang='Bỏ ca'; if(!String(h.ghiChu||'').trim()) h.ghiChu='Không dạy ca này (chỉ có check-out)';
+  } else {
+    if(!confirm('Xác nhận '+h.ten+' CÓ DẠY ca này nhưng quên check-in?\n\nHCNS sẽ duyệt giờ đến. Công chỉ tính sau khi HCNS duyệt. Báo cáo ca vẫn gửi được.')) return;
+    h.xuLy='quenCi'; h.trenSan=true; h.den='';
+  }
+  veNs(); luu(); }
+function boxXuLy(h,i){
+  if(h.xuLy==='quenCi') return '<div class="tb tt" style="margin-top:8px"><b>Chờ HCNS duyệt giờ đến.</b> Báo cáo ca vẫn gửi được. Công chỉ tính sau khi HCNS duyệt. Bấm "Hoàn tác" ở góc thẻ nếu chọn nhầm.</div>';
+  if(!chiCoRa(h) || h.xuLy || !(S.nguoi && !S.nguoi.hlv)) return '';
+  return '<div class="tb tt" style="margin-top:8px"><b>Chỉ có check-out, chưa check-in.</b> '+e(h.ten)+' có dạy ca này không?'+
+    '<div class="hang" style="margin-top:6px"><button class="phu kdat" onclick="xuLyNs('+i+',\'khongDay\')">Không dạy - Bỏ</button><button class="phu dat" onclick="xuLyNs('+i+',\'quenCi\')">Có dạy - quên check-in</button></div></div>'; }
 function boNs(i){ var h=S.nsCa[i];
+  if(h.xuLy){ xuLyNs(i,''); return; }
   if(h.phanCong && !h.trenSan && h.tinhTrang==='Cắt giảm'){ alert('Ca này đã cắt giảm và ghi vào file công. Cần hoàn lại thì báo HCNS.'); return; }
+  if(h.trenSan && chiCoRa(h)){ xuLyNs(i,'khongDay'); return; }
   if(h.phanCong){ h.trenSan=!h.trenSan; if(!h.trenSan && !h.tinhTrang) h.tinhTrang='Bỏ ca'; if(h.trenSan && (h.tinhTrang==='Bỏ ca' || h.tinhTrang===TT_VIEC)) h.tinhTrang=''; veNs(); luu(); return; }
   if(confirm('Bỏ '+h.ten+' khỏi ca?')){ S.nsCa.splice(i,1); veNs(); luu(); } }
 function doiNs(i){ S.doi=i; tb('doiTb','tt','Chọn người THAY CHO '+e(S.nsCa[i].ten)+': gõ tên ở ô dưới. <a href="#" onclick="S.doi=null;tb(\'doiTb\',\'\',\'\');return false">Huỷ</a>'); $('timHlv').focus(); }
@@ -2425,7 +2445,7 @@ function laQl(){ var q=S.nguoi&&S.nguoi.quyen; return q==='HCNS'||q==='QUANLY'; 
 function khoaO(h,f){ return !laQl() && !!(f==='den'?h.denGoc:h.veGoc); }
 function giuGioGoc(h){ if(khoaO(h,'den')) h.den=h.denGoc; if(khoaO(h,'ve')) h.ve=h.veGoc; }
 function canLyDo(h){ return !!(h.trenSan && ((h.den && !h.denGoc) || (h.ve && !h.veGoc))); }
-function oGio(h,i,f){ var khoa=khoaO(h,f), goc=f==='den'?h.denGoc:h.veGoc;
+function oGio(h,i,f){ var khoa=khoaO(h,f), goc=f==='den'?h.denGoc:h.veGoc; if(f==='den' && h.xuLy==='quenCi') return '<div><div class="nhan">Giờ đến (chờ HCNS duyệt)</div><input type="time" value="" disabled style="background:#e9ecef;color:#555"></div>';
   return '<div><div class="nhan">'+(f==='den'?'Giờ đến':'Giờ về')+(khoa?' (đã khoá)':goc?' (HCNS sửa được)':' (ghi tay)')+'</div><input type="time" value="'+e(h[f])+'"'+(khoa?' disabled style="background:#e9ecef;color:#555"':' onchange="nsGt('+i+',\''+f+'\',this.value)"')+'></div>'; }
 function oLyDo(h,i){ var khoa=khoaO(h,'den')||khoaO(h,'ve');
   return (khoa?'<div class="p">Giờ đã check-in, check-out được khoá. <b>Cần sửa giờ thì báo HCNS.</b></div>':'')+
@@ -2458,9 +2478,9 @@ function veNs(){
       (h.thuViec?'<span class="chip ngoai">Thử việc '+e(h.thuViec)+' · chưa có tài khoản</span>':'<span class="chip">'+e(h.vaiTro)+'</span>')+
       (h.phanCong && h.khop!=null && h.khop!=='' && h.khop!=='dung' ? '<span class="chip ngoai">'+e(nhanKhop(h))+'</span>' : '')+
       (h.phanCong && h.khop==='' && !h.ma ? '<span class="chip khong">không có trong NHÂN SỰ</span>' : '')+
-      (h.trenSan?(h.denGoc?'':'<span class="chip khong">Chưa check-in: chưa tính có mặt</span>'):(h.tinhTrang===TT_VIEC?'<span class="chip tu">Việc trung tâm giao · không tính vắng</span>':'<span class="chip khong">Không trên sân</span>'))+(h.thayCho?'<span class="chip">thay '+e(h.thayCho)+'</span>':'')+(h.lttNhan?'<span class="chip khong" style="white-space:normal;max-width:100%;display:inline-block;">'+e(h.lttNhan)+'</span>':'');
+      (h.trenSan?(h.denGoc?'':(h.xuLy==='quenCi'?'<span class="chip tu">Chờ HCNS duyệt giờ đến</span>':'<span class="chip khong">Chưa check-in: chưa tính có mặt</span>')):(h.tinhTrang===TT_VIEC?'<span class="chip tu">Việc trung tâm giao · không tính vắng</span>':(h.xuLy==='khongDay'?'<span class="chip khong">Không dạy ca này · không tính công</span>':'<span class="chip khong">Không trên sân</span>')))+(h.thayCho?'<span class="chip">thay '+e(h.thayCho)+'</span>':'')+(h.lttNhan?'<span class="chip khong" style="white-space:normal;max-width:100%;display:inline-block;">'+e(h.lttNhan)+'</span>':'');
     var daCat = h.phanCong && !h.trenSan && h.tinhTrang==='Cắt giảm';
-    var nut = h.phanCong ? (h.trenSan?'Không đến':'Có mặt lại') : 'Bỏ';
+    var nut = h.xuLy ? 'Hoàn tác' : h.phanCong ? (h.trenSan?'Không đến':'Có mặt lại') : 'Bỏ';
     var nutCat = h.phanCong && !daCat && S.nguoi && !S.nguoi.hlv ? ' <button class="phu nho" onclick="catGiamMo('+i+')">Cắt giảm</button>' : '';
     var khungCat = S.cgThe===i ? catGiamKhung(h,i) : '';
     var anh = h.anh || h.anhUrl;
@@ -2470,7 +2490,7 @@ function veNs(){
     return '<div class="the'+(h.trenSan?'':' vang')+'"><div class="ten"><span>'+e(h.ten)+'</span><span><button class="phu nho" onclick="doiNs('+i+')">Đổi</button>'+nutCat+dieuDi+(daCat?' <span class="chip tu">Đã cắt giảm</span>':' <button class="xoa" onclick="boNs('+i+')">'+nut+'</button>')+'</span></div>'+khungCat+
       '<div style="margin-top:4px">'+chip+'</div>'+
       (h.trenSan ?
-        '<div class="hang" style="margin-top:8px">'+nutChup(h,i,false)+nutChup(h,i,true)+'</div>'+
+        boxXuLy(h,i)+'<div class="hang" style="margin-top:8px">'+nutChup(h,i,false)+nutChup(h,i,true)+'</div>'+
         '<div class="gio">'+gioTt+(h.anh&&!h.anhUrl?' · <i>ảnh đang lưu...</i>':'')+'</div>'+(h.anh?'<img class="anh" src="'+h.anh+'">':(h.anhUrl?'<a href="'+e(h.anhUrl)+'" target="_blank">Xem ảnh check-in</a>':(h.thieuAnh?'<i>Ảnh check-in chưa gửi lên (đang chờ máy của coach)</i>':'')))+
         '<div class="gio">'+gioRa+(h.anhVe&&!h.anhVeUrl?' · <i>ảnh đang lưu...</i>':'')+'</div>'+(h.anhVe?'<img class="anh" src="'+h.anhVe+'">':(h.anhVeUrl?'<a href="'+e(h.anhVeUrl)+'" target="_blank">Xem ảnh check-out</a>':''))+
         '<div class="hang">'+oGio(h,i,'den')+oGio(h,i,'ve')+'</div>'+oLyDo(h,i)+
@@ -2708,7 +2728,7 @@ function kiemTruocGui(){
     if(!ly || !ly.trim()){ alert('Cần ghi lý do mới gửi được.'); return false; }
     S.lyDoSiSo=ly.trim();
   } else S.lyDoSiSo='';
-  var chua=S.nsCa.filter(function(h){ return h.trenSan && !h.denGoc; });
+  var chua=S.nsCa.filter(function(h){ return h.trenSan && !h.denGoc && h.xuLy!=='quenCi'; });
   if(chua.length){ alert(chua.map(function(h){return h.ten;}).join(', ')+' chưa check-in ảnh nên chưa ghi có mặt được.\n\nNhờ người đó tự check-in trên app, hoặc bấm "Chụp check-in" ở thẻ của họ. Nếu họ không đến thì bấm "Không đến" hoặc "Bỏ".'); veNs(); window.scrollTo(0, $('dsNs').offsetTop-90); return false; }
   S.nsCa.forEach(giuGioGoc);
   var thieuLy=laQl()?[]:S.nsCa.filter(function(h){ return canLyDo(h) && String(h.lyDoTay||'').replace(/\s+/g,' ').trim().length<5; });
@@ -2742,7 +2762,7 @@ function gui(){
   if(!S.qll.ve) vang.push('QLL chưa bấm Giờ về ở mục 2.');
   }
   if(!S.nsCa.some(function(h){return h.trenSan;})) vang.push('Chưa có Coach nào trên sân.');
-  var thieu=S.nsCa.filter(function(h){return h.trenSan && (!h.den||!h.tacPhong||!h.tuyenThe);});
+  var thieu=S.nsCa.filter(function(h){return h.trenSan && ((h.xuLy==='quenCi'?false:!h.den)||!h.tacPhong||!h.tuyenThe);});
   if(thieu.length) vang.push(thieu.length+' người chưa có giờ đến, tuyên thệ hoặc tác phong: '+thieu.slice(0,6).map(function(h){return h.ten;}).join(', ')+(thieu.length>6?'...':'')+'.');
   var chuaGoi=hvVang().filter(function(h){ return !h.sos && h.goi==='Chưa gọi'; }).length;
   if(chuaGoi) vang.push(chuaGoi+' bé vắng chưa gọi phụ huynh.');
