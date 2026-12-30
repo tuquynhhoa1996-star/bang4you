@@ -2036,6 +2036,7 @@ function veDsLop(){
     var gui=S.daGui[l.ma], kt=gioKetThuc(l.gio), nhap=localStorage.getItem(k('dd_'+S.ngay+'_'+l.ma)), qua=S.ngay<bg.ngay || (S.ngay===bg.ngay && kt!=null && phut>kt+15), tt='';
     if(gui) tt='<span class="chip tu">Đã gửi báo cáo '+e(gui)+'</span>';
     else if(l.kbc) tt='<span class="chip tu">Chỉ check-in/check-out, không cần báo cáo ca</span>';
+    else if(qua && l.nghi) tt='<span class="chip tu">'+e(l.nghi)+' · không cần báo cáo ca</span>'; // 30/12/2026 LICH THUC TE
     else if(qua){ treN++; tt='<span class="chip do">Qua giờ, chưa gửi báo cáo</span>'+(nhap?'<span class="chip ngoai">Đang làm dở trên máy này</span>':''); }
     else if(nhap) tt='<span class="chip ngoai">Đang làm dở trên máy này</span>';
     return '<button class="phu'+(l.ma===chon?' chon':'')+'" data-i="'+i+'" onclick="chonLop('+i+')"><b>'+e(l.ma)+'</b>'+(l.nghi?' <span class="chip khong">Nghỉ</span>':'')+'<br><small>'+e(l.gio)+(l.hs?' · HS dự kiến '+e(l.hs):'')+' · Coach '+l.soCoachLich+(l.qll.length?' · QLL '+e(l.qll.map(function(x){return x.ten;}).join(', ')):'')+'</small>'+(tt?'<br>'+tt:'')+'</button>'; }).join('');
